@@ -4,8 +4,8 @@
    · gs_student  : 지금 노는 학생 이름
    · gs_students : 이 기기에 추가된 학생 이름 목록(JSON)
    · 게임 기록은 각 게임이 gugudan_<학생>_*, yorisu_<학생>_*,
-     addsub_<학생>_*, geo_<학생>_*, div_<학생>_* 형태의 localStorage 키에, 방 꾸미기는
-     room_<학생>_* 키에 저장한다.
+     addsub_<학생>_*, geo_<학생>_*, div_<학생>_*, mul_<학생>_* 형태의 localStorage 키에,
+     방 꾸미기는 room_<학생>_* 키에 저장한다.
    · 서버 없이 이 기기에서만 동작한다.
    · v3: 예시 학생 '김서아'가 남아 있던 기기는 처음 한 번만 자동으로
      청소한다(gs_cleanup_v3). 학생 칩의 × 로 이름을 지울 수도 있다.
@@ -84,7 +84,7 @@
 
   /* ---------- 학생 지우기 · v3 1회성 정리 ---------- */
   function recordKeysOf(name) {
-    var prefixes = ['gugudan_' + name + '_', 'yorisu_' + name + '_', 'addsub_' + name + '_', 'geo_' + name + '_', 'div_' + name + '_', 'room_' + name + '_'];
+    var prefixes = ['gugudan_' + name + '_', 'yorisu_' + name + '_', 'addsub_' + name + '_', 'geo_' + name + '_', 'div_' + name + '_', 'mul_' + name + '_', 'room_' + name + '_'];
     var hits = [];
     try {
       var ls = window.localStorage;
@@ -100,7 +100,7 @@
   }
 
   /* 이 이름으로 저장된 게임 기록(gugudan_<이름>_*, yorisu_<이름>_*, addsub_<이름>_*,
-     geo_<이름>_*, div_<이름>_*)과 방 꾸미기 기록(room_<이름>_*)을 모두 지운다. */
+     geo_<이름>_*, div_<이름>_*, mul_<이름>_*)과 방 꾸미기 기록(room_<이름>_*)을 모두 지운다. */
   function removeRecordKeys(name) {
     var hits = recordKeysOf(name);
     for (var i = 0; i < hits.length; i++) {
