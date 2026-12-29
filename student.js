@@ -13,7 +13,7 @@
   var LS_STUDENT = 'gs_student';
   var LS_LIST = 'gs_students';
   var DEFAULT_STUDENT = '게스트';
-  var PRESET = ['게스트', '김서아'];
+  var PRESET = ['게스트'];
   var MAX_LEN = 10;
 
   function sanitize(name) {
@@ -147,7 +147,7 @@
         '<p class="gs-sub">이름마다 코인·최고 기록·캐릭터가 따로 저장돼요.</p>' +
         '<div class="gs-chips" id="gsChips"></div>' +
         '<form class="gs-form" id="gsForm" autocomplete="off">' +
-          '<input class="gs-input" id="gsInput" type="text" maxlength="10" placeholder="새 친구 이름 (예: 박민준)" aria-label="학생 이름">' +
+          '<input class="gs-input" id="gsInput" type="text" maxlength="10" placeholder="새 친구 이름 입력" aria-label="학생 이름">' +
           '<p class="gs-hint">한글·영문·숫자 10자까지. 이름을 넣고 ‘이 친구로 놀기’를 눌러요.</p>' +
           '<div class="gs-actions">' +
             '<button class="gs-btn ghost" id="gsCancel" type="button">취소</button>' +

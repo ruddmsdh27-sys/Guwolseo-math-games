@@ -72,12 +72,12 @@ guwolseo-games-pwa/
 
 ## 학생(친구)별 기록
 
-- 포털 첫 화면 **"누가 노나요?"** 에서 `게스트`, `김서아` 같은 이름을 누르거나, 입력칸에 새 이름을 적어 **추가**하면 그 친구로 바뀝니다.
+- 포털 첫 화면 **"누가 노나요?"** 에서 `게스트`를 누르거나, 입력칸에 새 이름을 적어 **추가**하면 그 친구로 바뀝니다.
 - 게임 안에서는 홈/로비 위쪽 **"지금 노는 친구"** 바를 누르면 같은 대화상자로 이름을 바꿀 수 있습니다.
 - 이름을 주소에 담아 바로 열 수도 있습니다.
-  - `.../gugudan/?student=김서아`
-  - `.../racing/?student=김서아`
-  - `.../?student=김서아`
+  - `.../gugudan/?student=이름`
+  - `.../racing/?student=이름`
+  - `.../?student=이름`
 - 저장 키 규칙
   - 구구단: `gugudan_<학생이름>_coins`, `gugudan_<학생이름>_best_all` 처럼 `gugudan_<학생이름>_*`
   - 레이싱: `yorisu_<학생이름>_coins`, `yorisu_<학생이름>_clears`, `yorisu_<학생이름>_stars_1` 처럼 `yorisu_<학생이름>_*`
@@ -95,5 +95,5 @@ guwolseo-games-pwa/
 ## 고쳐서 다시 배포할 때
 
 1. 파일을 수정한 뒤 같은 방법으로 다시 올립니다.
-2. 바뀐 내용이 바로 반영되도록 `sw.js` 맨 위의 `CACHE` 이름을 올려 주세요. (예: `guwolseo-games-v1` → `guwolseo-games-v2`)
+2. 바뀐 내용이 바로 반영되도록 `sw.js` 맨 위의 `CACHE` 이름을 올려 주세요. (예: `guwolseo-games-v2` → `guwolseo-games-v3`)
 3. 이미 앱을 설치한 기기는 앱을 두 번 열면 새 버전으로 바뀝니다.
