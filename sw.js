@@ -1,18 +1,19 @@
 /* =========================================================
    구월서 수학게임 — 서비스 워커 (오프라인 캐시)
    ---------------------------------------------------------
-   · 설치 시 포털·두 게임·아이콘·매니페스트를 미리 캐시한다.
+   · 설치 시 포털·세 게임·폰트·아이콘·매니페스트를 미리 캐시한다.
    · 페이지 이동(navigation)은 네트워크 우선 → 실패하면 캐시.
      (?student=이름 같은 쿼리는 캐시 키에서 빼서 경로별로 하나만 둔다.)
    · 그 밖의 같은 주소 정적 파일은 캐시 우선 → 없으면 네트워크.
    · 내용을 바꿔 배포하면 CACHE 이름의 버전만 올리면 된다.
    ========================================================= */
-const CACHE = 'guwolseo-games-v3';
+const CACHE = 'guwolseo-games-v4';
 const CORE = [
   './',
   './index.html',
   './student.js',
   './manifest.webmanifest',
+  './fonts/Jua-Regular.woff2',
   './icons/icon-96.png',
   './icons/icon-180.png',
   './icons/icon-192.png',
@@ -20,7 +21,9 @@ const CORE = [
   './gugudan/',
   './gugudan/index.html',
   './racing/',
-  './racing/index.html'
+  './racing/index.html',
+  './addsub/',
+  './addsub/index.html'
 ];
 
 self.addEventListener('install', (event) => {

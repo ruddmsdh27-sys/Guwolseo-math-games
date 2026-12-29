@@ -156,6 +156,7 @@ main{ padding:16px 12px calc(28px + env(safe-area-inset-bottom)); display:flex; 
 }
 .game-card.gugudan .gc-art{ background:linear-gradient(165deg, #9EDFFF 0%, #FFF1B8 58%, #FFC27A 100%); }
 .game-card.racing .gc-art{ background:linear-gradient(165deg, #A9DEF5 0%, #6FB6FF 55%, #3F7BF6 100%); }
+.game-card.addsub .gc-art{ background:linear-gradient(165deg, #DCF2FF 0%, #FFE9C7 55%, #FF9C7E 100%); }
 .gc-emoji{ font-size:44px; line-height:1; filter:drop-shadow(0 4px 0 rgba(0,0,0,.14)); }
 .gc-body{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:3px; }
 .gc-tag{
@@ -164,6 +165,7 @@ main{ padding:16px 12px calc(28px + env(safe-area-inset-bottom)); display:flex; 
 }
 .gugudan .gc-tag{ background:#FFF0C4; color:#7A5200; }
 .racing .gc-tag{ background:#DFF0FF; color:#1B4E99; }
+.addsub .gc-tag{ background:#FFE2D8; color:#9A3B1F; }
 .gc-body h2{
   margin:1px 0 0; font-family:'Jua','Pretendard',system-ui,sans-serif; font-weight:800;
   font-size:clamp(19px, 5.2vw, 22px); line-height:1.16; color:var(--ink);
@@ -183,6 +185,7 @@ main{ padding:16px 12px calc(28px + env(safe-area-inset-bottom)); display:flex; 
 }
 .gugudan .gc-go{ background:#F0742B; box-shadow:0 4px 0 #B84E12; }
 .racing .gc-go{ background:var(--purple); box-shadow:0 4px 0 var(--purple-edge); }
+.addsub .gc-go{ background:#FF7A59; box-shadow:0 4px 0 #C4482B; }
 
 /* ---------- 설치 ---------- */
 .install-btn{
@@ -248,7 +251,7 @@ main{ padding:16px 12px calc(28px + env(safe-area-inset-bottom)); display:flex; 
       <div class="hero-text">
         <p class="hero-kicker">구월서 공부방 · 게임센터</p>
         <h1>구월서 수학게임</h1>
-        <p class="hero-sub">계단을 오르고, 블록 카트를 달려요!</p>
+        <p class="hero-sub">계단도 오르고, 블록 카트도 달리고, 풍선도 팡팡!</p>
       </div>
     </div>
     <div class="hero-badges">
@@ -273,7 +276,7 @@ main{ padding:16px 12px calc(28px + env(safe-area-inset-bottom)); display:flex; 
 
     <!-- 2. 게임 고르기 -->
     <h2 class="games-title">🎮 어떤 게임을 할까요?</h2>
-    <section class="games" aria-label="게임 고르기">
+    <section class="games" id="games" aria-label="게임 고르기">
       <a class="game-card gugudan" id="linkGugudan" href="gugudan/index.html">
         <div class="gc-art" aria-hidden="true"><span class="gc-emoji">🪜</span></div>
         <div class="gc-body">
@@ -291,6 +294,16 @@ main{ padding:16px 12px calc(28px + env(safe-area-inset-bottom)); display:flex; 
           <h2>블록 레이싱</h2>
           <p class="gc-desc">문제를 풀고 3차선 게이트를 지나 1등으로!</p>
           <div class="gc-stats empty" id="statsRacing">아직 기록이 없어요</div>
+          <span class="gc-go">놀러 가기 ▶</span>
+        </div>
+      </a>
+      <a class="game-card addsub" id="linkAddsub" href="addsub/index.html">
+        <div class="gc-art" aria-hidden="true"><span class="gc-emoji">🎈</span></div>
+        <div class="gc-body">
+          <p class="gc-tag">덧셈·뺄셈 · 1·2학년</p>
+          <h2>팡팡 덧셈·뺄셈</h2>
+          <p class="gc-desc">60초 타임어택! 정답 풍선을 팡팡 터뜨려요.</p>
+          <div class="gc-stats empty" id="statsAddsub">아직 기록이 없어요</div>
           <span class="gc-go">놀러 가기 ▶</span>
         </div>
       </a>
@@ -350,6 +363,14 @@ main{ padding:16px 12px calc(28px + env(safe-area-inset-bottom)); display:flex; 
   }
 
   var current = window.GS.resolveStudent();
+  /* ?student=이름 주소로 들어오면 그 이름은 이미 gs_student에 저장됐다.
+     주소에 이름을 남겨 두면 그 이름을 ×로 지운 직후 resolveStudent가 주소에서
+     같은 이름을 다시 읽어 되살아나므로, 주소에서 쿼리만 깨끗이 지운다. */
+  try {
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+    }
+  } catch (e) {}
 
   function toast(msg) {
     var el = $('toast');
@@ -434,12 +455,29 @@ main{ padding:16px 12px calc(28px + env(safe-area-inset-bottom)); display:flex; 
     el.innerHTML = '<span>🪙 <b>' + coins + '</b></span><span>🏁 완주 <b>' + clears + '</b>판</span><span>⭐ <b>' + stars + '</b></span>';
   }
 
+  function renderAddsubStats() {
+    var el = $('statsAddsub');
+    var prefix = 'addsub_' + current + '_';
+    var coins = readNum(prefix + 'coins');
+    var best = 0;
+    for (var i = 1; i <= 4; i++) best = Math.max(best, readNum(prefix + 'best_' + i));
+    if (coins === 0 && best === 0) {
+      el.className = 'gc-stats empty';
+      el.textContent = '아직 기록이 없어요 · 첫 풍선에 도전!';
+      return;
+    }
+    el.className = 'gc-stats';
+    el.innerHTML = '<span>🪙 <b>' + coins + '</b></span><span>👑 최고 <b>' + best + '</b>개</span>';
+  }
+
   function refreshAll() {
     var q = encodeURIComponent(current);
     $('linkGugudan').href = 'gugudan/index.html?student=' + q;
     $('linkRacing').href = 'racing/index.html?student=' + q;
+    $('linkAddsub').href = 'addsub/index.html?student=' + q;
     renderGugudanStats();
     renderRacingStats();
+    renderAddsubStats();
   }
 
   $('stuForm').addEventListener('submit', function (e) {
