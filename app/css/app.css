@@ -990,6 +990,75 @@ img, canvas { max-width: 100%; }
 .review-quick .rq-sub { font-size: 11.5px; font-weight: 800; color: #7C3A1D; line-height: 1.35; word-break: keep-all; }
 .review-quick .rq-go { flex: 0 0 auto; font-size: 15px; color: #9A3412; font-weight: 900; }
 
+/* ------------------------------------------------ v4: 성취도 꺾은선 그래프 · 일정·휴원 D-day */
+.sc-card .card-title { margin-bottom: 10px; }
+.sc-wrap { display: block; }
+.sc-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-bottom: 10px; }
+.sc-chip { border-radius: 14px; padding: 8px 4px 7px; text-align: center; border: 2px solid transparent; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.sc-chip .sc-cap { font-size: 11px; font-weight: 800; opacity: .85; white-space: nowrap; }
+.sc-chip .sc-val { font-family: var(--font-title); font-size: 19px; line-height: 1.2; word-break: keep-all; }
+.sc-chip.avg { background: var(--navy-050); border-color: #C9D8F7; color: var(--navy); }
+.sc-chip.max { background: var(--gold-050); border-color: #F0D27A; color: #7A5300; }
+.sc-chip.change.up { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok); }
+.sc-chip.change.down { background: var(--bad-bg); border-color: var(--bad-line); color: var(--bad); }
+.sc-chip.change.same, .sc-chip.change.na { background: #F1F5FB; border-color: #D5DDF3; color: var(--muted); }
+.sc-svgbox { background: #F8FBFF; border: 2px solid #E2EAF8; border-radius: 16px; padding: 4px 2px 0; }
+.sc-svg { display: block; width: 100%; height: auto; touch-action: manipulation; }
+.sc-pt { cursor: pointer; outline: none; }
+.sc-area, .sc-line, .sc-val, .sc-xdate, .sc-xtitle { pointer-events: none; }
+.sc-pt .hit { cursor: pointer; }
+.sc-pt:focus-visible .dot { stroke: #F59E0B; stroke-width: 3.4; }
+.sc-pt.sel .dot { stroke: #F59E0B; stroke-width: 3.4; }
+.sc-pt.sel .halo { stroke-opacity: .9; }
+.sc-tip { margin-top: 9px; background: #F3F7FF; border: 2px solid #D9E4F8; border-radius: 14px; padding: 9px 11px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-height: 42px; }
+.sc-tip-title { font-size: 13.5px; font-weight: 900; color: var(--navy); word-break: keep-all; }
+.sc-tip-score { font-family: var(--font-title); font-size: 16px; color: #B45309; }
+.sc-tip-score small { font-family: var(--font-body); font-size: 11px; font-weight: 700; color: var(--muted); }
+.sc-tip-date { font-size: 11.5px; font-weight: 800; color: var(--muted); margin-left: auto; white-space: nowrap; }
+.sc-tip-comment { flex: 1 1 100%; font-size: 12.5px; font-weight: 600; color: var(--muted); line-height: 1.5; word-break: keep-all; }
+.sc-foot, .sc-single-note { margin: 8px 2px 0; font-size: 11.5px; font-weight: 700; color: var(--muted); line-height: 1.5; }
+.sc-single-note { color: #B45309; }
+.sc-empty { text-align: center; padding: 14px 8px 10px; }
+.sc-empty-ico { display: block; font-size: 28px; line-height: 1.1; margin-bottom: 4px; }
+.sc-empty-msg { display: block; font-size: 13px; font-weight: 700; color: var(--muted); line-height: 1.55; }
+
+/* 일정 · 휴원 */
+.ev-today-badge { background: linear-gradient(160deg, #FFF7E0 0%, #FFE49A 100%); border: 2px solid #EBC15A; border-radius: 16px; padding: 11px 13px; margin: 0 0 10px; text-align: center; }
+.ev-today-badge .etb-main { font-family: var(--font-title); font-size: 17.5px; color: #7A5300; line-height: 1.3; word-break: keep-all; }
+.ev-today-badge .etb-sub { font-size: 12px; font-weight: 800; color: #8A5A00; margin-top: 3px; line-height: 1.45; word-break: keep-all; }
+.ev-list { display: flex; flex-direction: column; gap: 8px; }
+.ev-item { display: flex; align-items: center; gap: 10px; padding: 10px 11px; border-radius: 15px; border: 2px solid #E2EAF8; background: #F8FBFF; min-width: 0; }
+.ev-ico { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 13px; display: inline-flex; align-items: center; justify-content: center; font-size: 19px; border: 2px solid transparent; }
+.ev-ico.exam { background: #E4F2FF; border-color: #A9D8F5; }
+.ev-ico.vacation { background: #FFF4D9; border-color: #F0D27A; }
+.ev-ico.closure { background: #FFECE4; border-color: #F7C4AB; }
+.ev-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ev-name { font-size: 14.5px; font-weight: 900; color: var(--ink); line-height: 1.3; word-break: break-word; }
+.ev-date { font-size: 11.5px; font-weight: 800; color: var(--muted); line-height: 1.4; word-break: keep-all; }
+.ev-note { font-size: 11.5px; font-weight: 700; color: #7C3A1D; line-height: 1.4; word-break: keep-all; }
+.ev-dday { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; min-width: 52px; padding: 5px 8px; border-radius: 12px; font-family: var(--font-title); font-size: 14px; line-height: 1.1; white-space: nowrap; background: var(--navy-050); border: 2px solid #C9D8F7; color: var(--navy); }
+.ev-dday.soon { background: var(--bad-bg); border-color: var(--bad-line); color: var(--bad); }
+.ev-dday.dday { background: #DC2626; border-color: #B91C1C; color: #fff; }
+.ev-dday.past { background: #F1F5FB; border-color: #D5DDF3; color: var(--faint); }
+.ev-card { padding: 14px; margin-bottom: 10px; }
+.ev-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.ev-type-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 900; border: 2px solid transparent; white-space: nowrap; }
+.ev-type-chip.exam { background: #E4F2FF; border-color: #A9D8F5; color: #0C4A6E; }
+.ev-type-chip.vacation { background: #FFF4D9; border-color: #F0D27A; color: #7A5300; }
+.ev-type-chip.closure { background: #FFECE4; border-color: #F7C4AB; color: #9A3412; }
+.ev-card .ev-name { font-family: var(--font-title); font-size: 18.5px; }
+.ev-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 9px; }
+.ev-past-head { margin-top: 12px; }
+.ev-type-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.ev-type-btn { min-height: 44px; padding: 4px 2px; border-radius: 13px; border: 2px solid var(--line-strong); background: #fff; color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 800; box-shadow: 0 3px 0 var(--line-strong); }
+.ev-type-btn.active.exam { background: #E4F2FF; border-color: #7FBDF0; color: #0C4A6E; box-shadow: 0 3px 0 #7FBDF0; }
+.ev-type-btn.active.vacation { background: #FFF4D9; border-color: #EBC15A; color: #7A5300; box-shadow: 0 3px 0 #EBC15A; }
+.ev-type-btn.active.closure { background: #FFECE4; border-color: #F3A78D; color: #9A3412; box-shadow: 0 3px 0 #F3A78D; }
+.ev-games-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; background: #F3F7FF; border: 2px solid #C9D8F7; border-radius: 14px; padding: 9px 12px; margin: 0 0 10px; font-size: 12.5px; font-weight: 800; color: var(--navy); line-height: 1.4; word-break: keep-all; }
+.ev-games-banner.today { background: linear-gradient(160deg, #FFF7E0 0%, #FFE49A 100%); border-color: #EBC15A; color: #7A5300; font-weight: 900; }
+.ev-games-banner .ev-dday { padding: 2px 7px; font-size: 12.5px; min-width: 0; }
+.ev-games-banner .egb-date { font-size: 11px; font-weight: 700; color: var(--muted); }
+
 /* ------------------------------------------------ 좁은 화면 보정 */
 @media (max-width: 370px) {
   .main { padding-left: 11px; padding-right: 11px; }

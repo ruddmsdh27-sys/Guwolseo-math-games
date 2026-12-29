@@ -221,7 +221,9 @@
       overlayStatus: { cls: '', text: '' },
       hwCheckedKey: '',
       hwDoneToday: false
-    }
+    },
+    /* v4 — 공부방 일정·휴원 (모든 탭이 함께 읽는다) */
+    events: { items: [], source: '', loaded: false, loading: false }
   };
 
   /* 게임 안의 game-bridge.js 가 '통합 앱 안(iframe)에서 열렸다'는 것을 알아채는 표식 */
@@ -366,8 +368,11 @@
     State.teacher.homework = [];
     State.teacher.homeworkSource = '';
     State.teacher.homeworkLoadedDate = '';
+    State.events.loaded = false;
+    State.events.source = '';
     render();
     loadTeacherData();
+    loadEvents({ pushLocal: true });
   }
 
   function monthRange(ym) {
@@ -489,7 +494,8 @@
       { id: 'attendance', ico: '✔', label: '오늘 출결' },
       { id: 'scores', ico: '📝', label: '성적·평가' },
       { id: 'report', ico: '💌', label: '월간 리포트' },
-      { id: 'tuition', ico: '💰', label: '수강료' }
+      { id: 'tuition', ico: '💰', label: '수강료' },
+      { id: 'events', ico: '📅', label: '일정·휴원' }
     ].map(function (s) {
       return '<button type="button" class="' + (sub === s.id ? 'active' : '') + '" data-act="t-sub" data-sub="' + s.id + '"' +
         (sub === s.id ? ' aria-pressed="true"' : ' aria-pressed="false"') + '>' +
@@ -507,6 +513,7 @@
       else if (sub === 'attendance') body += attendanceViewHtml();
       else if (sub === 'scores') body += scoresViewHtml();
       else if (sub === 'tuition') body += tuitionViewHtml();
+      else if (sub === 'events') body += eventsViewHtml();
       else body += reportViewHtml();
     }
 
@@ -983,9 +990,16 @@
       '</div>';
     }).join('') : '<div class="card"><div class="empty"><span class="e-ico" aria-hidden="true">📝</span>이 학생의 성적 기록이 아직 없어요.<br>‘성적 추가’로 첫 기록을 남겨 보세요.</div></div>';
 
+    /* v4 — 선택한 학생의 숫자 점수만 이어 그리는 성취도 꺾은선 그래프 */
+    var chartCard = '<div class="card sc-card" id="teacherScoreChart" data-score-student="' + esc(sid) + '">' +
+      '<h3 class="card-title">📈 성취도 변화 그래프 <span class="ct-right">' + esc((findStudent(sid) || {}).name || '') + '</span></h3>' +
+      scoreChartHtml(list, 'teacher') +
+      '</div>';
+
     return '<div class="chip-row" role="group" aria-label="학생 선택">' + chips + '</div>' +
       '<div class="sec-head"><h2 class="sec-title">성적 · 단원 평가</h2>' +
       '<button type="button" class="btn btn-primary btn-sm" data-act="add-score">＋ 성적 추가</button></div>' +
+      chartCard +
       body;
   }
 
@@ -1554,6 +1568,340 @@
     if (t.phase === 'workspace' && t.sub === 'tuition' && t.tuitionLoaded !== t.tuitionMonth && !t.tuitionLoading) {
       loadTuitionMonth(t.tuitionMonth);
     }
+    if (t.phase === 'workspace' && t.sub === 'events' && !State.events.loaded && !State.events.loading) {
+      loadEvents({ pushLocal: true });
+    }
+  }
+
+  /* =========================================================
+     v4 — ① 성취도 꺾은선 그래프 · ② 공부방 일정·휴원 D-day
+     ========================================================= */
+  var EVENT_TYPES = {
+    exam: { ico: '🎯', label: '시험·대회', cls: 'exam' },
+    vacation: { ico: '🌴', label: '방학', cls: 'vacation' },
+    closure: { ico: '⛔', label: '휴원', cls: 'closure' }
+  };
+
+  /* v4 — 학생 성적 → 순수 SVG 성취도 그래프 (score-chart.js) */
+  function scoreChartHtml(scores, scope) {
+    if (window.GWScoreChart) return window.GWScoreChart.chartHtml(scores, { scope: scope });
+    return '';
+  }
+
+  function dayDiffYmd(fromYmd, toYmd) {
+    var a = String(fromYmd || '').split('-'), b = String(toYmd || '').split('-');
+    if (a.length < 3 || b.length < 3) return 0;
+    var da = Date.UTC(Number(a[0]), Number(a[1]) - 1, Number(a[2]));
+    var db = Date.UTC(Number(b[0]), Number(b[1]) - 1, Number(b[2]));
+    return Math.round((db - da) / 86400000);
+  }
+  function isClosedType(ev) { return !!ev && (ev.type === 'vacation' || ev.type === 'closure'); }
+  function isTodayClosedEvent(ev) {
+    if (!isClosedType(ev)) return false;
+    var t = todayStr();
+    return ev.startDate <= t && t <= ev.endDate;
+  }
+  function activeTodayEvents() {
+    return (State.events.items || []).filter(isTodayClosedEvent);
+  }
+  function upcomingEvents() {
+    var t = todayStr();
+    return (State.events.items || []).filter(function (ev) {
+      if (!ev) return false;
+      if (ev.type === 'exam') return ev.startDate >= t;
+      return ev.endDate >= t;
+    }).slice().sort(evSort);
+  }
+  function pastEvents() {
+    var t = todayStr();
+    return (State.events.items || []).filter(function (ev) {
+      if (!ev) return false;
+      return ev.type === 'exam' ? ev.startDate < t : ev.endDate < t;
+    }).slice().sort(function (a, b) { return evSort(b, a); });
+  }
+  function evSort(a, b) {
+    if (a.startDate !== b.startDate) return a.startDate < b.startDate ? -1 : 1;
+    if ((a.endDate || '') !== (b.endDate || '')) return (a.endDate || '') < (b.endDate || '') ? -1 : 1;
+    var ta = String(a.title || ''), tb = String(b.title || '');
+    if (ta !== tb) return ta < tb ? -1 : 1;
+    return String(a.id) < String(b.id) ? -1 : 1;
+  }
+  function ddayText(ev) {
+    var t = todayStr();
+    if (ev.startDate > t) return 'D-' + dayDiffYmd(t, ev.startDate);
+    if (ev.startDate === t) return 'D-DAY';
+    if (isClosedType(ev) && ev.endDate >= t) return (EVENT_TYPES[ev.type] || {}).label + ' 중';
+    return 'D+' + dayDiffYmd(ev.startDate, t);
+  }
+  function ddayCls(ev) {
+    var t = todayStr();
+    if (ev.startDate === t) return 'ev-dday dday';
+    if (ev.startDate > t) {
+      var n = dayDiffYmd(t, ev.startDate);
+      return 'ev-dday' + (n <= 3 ? ' soon' : '');
+    }
+    return 'ev-dday past';
+  }
+  function eventRangeLabel(ev) {
+    var ty = todayStr().slice(0, 4);
+    function full(d) {
+      var p = String(d || '').split('-');
+      if (p.length < 3) return d || '';
+      return (p[0] !== ty ? p[0] + '년 ' : '') + parseInt(p[1], 10) + '월 ' + parseInt(p[2], 10) + '일 (' + weekdayOf(d) + ')';
+    }
+    if (ev.type === 'exam' || !ev.endDate || ev.endDate === ev.startDate) return full(ev.startDate);
+    return full(ev.startDate) + ' ~ ' + full(ev.endDate);
+  }
+  function eventsTodayBadgeHtml() {
+    var active = activeTodayEvents();
+    if (!active.length) return '';
+    var lines = active.map(function (ev) {
+      return esc(ev.title) + (ev.note ? ' · ' + esc(ev.note) : '') + '<br>' + esc(eventRangeLabel(ev));
+    }).join('<br>');
+    return '<div class="ev-today-badge" id="eventsTodayBadge" role="status">' +
+      '<div class="etb-main">🌴 오늘은 공부방 방학/휴원일이에요</div>' +
+      '<div class="etb-sub">' + lines + '</div>' +
+      '</div>';
+  }
+
+  function loadEvents(opts) {
+    var e = State.events;
+    if (e.loading) return Promise.resolve();
+    e.loading = true;
+    return Store.listEvents(opts || {}).then(function (res) {
+      e.loading = false;
+      e.loaded = true;
+      e.items = (res && res.items) || [];
+      e.source = (res && res.source) || 'local';
+      if (State.tab === 'teacher' && State.teacher.phase === 'workspace' && State.teacher.sub === 'events') render();
+      else if (State.tab === 'parent' && State.parent.phase === 'dashboard') render();
+    }).catch(function () {
+      e.loading = false;
+      e.loaded = true;
+    });
+  }
+
+  function eventsViewHtml() {
+    var e = State.events || {};
+    var up = upcomingEvents();
+    var past = pastEvents();
+    var src = e.source || 'local';
+    var badgeHtml = src === 'cloud'
+      ? '<div class="cloud-note" id="eventsSourceBadge"><span aria-hidden="true">☁️</span><span>클라우드에 자동 저장돼요</span></div>'
+      : '<div class="cloud-note pending" id="eventsSourceBadge"><span aria-hidden="true">💾</span><span>기기에 저장 중 · DB SQL 실행 시 클라우드 동기화</span></div>';
+
+    function cardHtml(ev) {
+      var m = EVENT_TYPES[ev.type] || EVENT_TYPES.exam;
+      return '<div class="card ev-card" data-ev-card="' + esc(ev.id) + '" data-ev-type="' + esc(ev.type) + '">' +
+        '<div class="ev-card-top">' +
+          '<span class="ev-type-chip ' + m.cls + '">' + m.ico + ' ' + m.label + '</span>' +
+          '<span class="' + ddayCls(ev) + '">' + esc(ddayText(ev)) + '</span>' +
+        '</div>' +
+        '<div class="ev-name">' + esc(ev.title) + '</div>' +
+        '<div class="ev-date">' + esc(eventRangeLabel(ev)) + '</div>' +
+        (ev.note ? '<div class="ev-note">' + esc(ev.note) + '</div>' : '') +
+        '<div class="ev-actions">' +
+          '<button type="button" class="btn btn-xs btn-line" data-act="edit-event" data-id="' + esc(ev.id) + '">수정</button>' +
+          '<button type="button" class="btn btn-xs btn-danger" data-act="delete-event" data-id="' + esc(ev.id) + '">삭제</button>' +
+        '</div>' +
+      '</div>';
+    }
+
+    var listHtml = up.length
+      ? up.map(cardHtml).join('')
+      : '<div class="card"><div class="empty"><span class="e-ico" aria-hidden="true">📅</span>' +
+        (e.loaded ? '다가오는 일정이 없어요.<br>‘＋ 일정 추가’로 시험·대회·방학·휴원을 등록해 보세요.' : '일정을 불러오는 중이에요…') + '</div></div>';
+    var pastHtml = past.length
+      ? '<div class="sec-head ev-past-head"><h3 class="sec-title" style="font-size:16px">지난 일정</h3><span class="sec-sub">' + past.length + '건</span></div>' + past.map(cardHtml).join('')
+      : '';
+
+    return badgeHtml +
+      '<div class="sec-head"><h2 class="sec-title">📅 일정 · 휴원</h2>' +
+      '<button type="button" class="btn btn-primary btn-sm" data-act="add-event">＋ 일정 추가</button></div>' +
+      eventsTodayBadgeHtml() +
+      listHtml + pastHtml +
+      '<p class="hint" style="margin:2px 4px 0">시험·대회(D-day), 방학·휴원 기간을 등록하면 학부모 화면과 수학게임 탭에 다가오는 일정과 <b>D-day</b>가 자동으로 표시돼요. 오늘이 방학·휴원 기간이면 ‘🌴 오늘은 공부방 방학/휴원일이에요’ 배지가 강조돼요.</p>';
+  }
+
+  function openEventSheet(ev) {
+    var isEdit = !!ev;
+    var cur = ev || { type: 'exam', title: '', startDate: todayStr(), endDate: '', note: '' };
+    var PLACEHOLDERS = {
+      exam: '예: KMA 한국수학평가, 12월 단원평가',
+      vacation: '예: 겨울방학',
+      closure: '예: 공휴일 휴원, 개인 사정 휴원'
+    };
+    openSheet({
+      title: isEdit ? '일정 수정' : '일정 추가',
+      bodyHtml:
+        '<form id="eventForm" autocomplete="off">' +
+          '<div class="field"><label class="label">일정 종류</label>' +
+            '<div class="ev-type-row" id="evTypeRow" role="group" aria-label="일정 종류">' +
+              ['exam', 'vacation', 'closure'].map(function (k) {
+                var m = EVENT_TYPES[k];
+                return '<button type="button" class="ev-type-btn ' + m.cls + (cur.type === k ? ' active' : '') + '" data-ev-type="' + k + '" aria-pressed="' + (cur.type === k ? 'true' : 'false') + '">' + m.ico + ' ' + m.label + '</button>';
+              }).join('') +
+            '</div></div>' +
+          '<div class="field"><label class="label" for="evTitle">일정 이름 <span class="opt">(필수)</span></label>' +
+            '<input class="input" id="evTitle" maxlength="60" placeholder="' + esc(PLACEHOLDERS[cur.type] || PLACEHOLDERS.exam) + '" value="' + esc(cur.title) + '" required></div>' +
+          '<div class="field-row">' +
+            '<div class="field"><label class="label" for="evStart">시작일</label>' +
+              '<input class="input" id="evStart" type="date" value="' + esc(cur.startDate || todayStr()) + '" required></div>' +
+            '<div class="field" id="evEndWrap"' + (cur.type === 'exam' ? ' hidden' : '') + '><label class="label" for="evEnd">종료일</label>' +
+              '<input class="input" id="evEnd" type="date" value="' + esc(cur.endDate || cur.startDate || todayStr()) + '"></div>' +
+          '</div>' +
+          '<div class="field"><label class="label" for="evNote">메모 <span class="opt">(선택 · 예: 사유)</span></label>' +
+            '<textarea class="textarea" id="evNote" maxlength="200" rows="2" placeholder="예: 공휴일이라 쉬어요 / 개인 사정">' + esc(cur.note) + '</textarea></div>' +
+          '<div class="err-box" id="evErr" role="alert" hidden></div>' +
+          '<div class="sheet-actions">' +
+            '<button type="button" class="btn btn-line" data-close>취소</button>' +
+            '<button type="submit" class="btn btn-primary" id="evSave">' + (isEdit ? '저장' : '추가') + '</button>' +
+          '</div>' +
+        '</form>',
+      onMount: function (sheet) {
+        var form = $('#eventForm', sheet);
+        var errBox = $('#evErr', sheet);
+        var saveBtn = $('#evSave', sheet);
+        var typeRow = $('#evTypeRow', sheet);
+        var endWrap = $('#evEndWrap', sheet);
+        var titleEl = $('#evTitle', sheet);
+        var startEl = $('#evStart', sheet);
+        var endEl = $('#evEnd', sheet);
+        var noteEl = $('#evNote', sheet);
+        var type = cur.type || 'exam';
+        function applyType(k) {
+          type = k;
+          $$('[data-ev-type]', typeRow).forEach(function (b) {
+            var on = b.getAttribute('data-ev-type') === k;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          });
+          if (endWrap) endWrap.hidden = (k === 'exam');
+          if (titleEl) titleEl.placeholder = PLACEHOLDERS[k] || PLACEHOLDERS.exam;
+          if (k !== 'exam' && endEl && startEl && (!endEl.value || endEl.value < startEl.value)) endEl.value = startEl.value;
+        }
+        typeRow.addEventListener('click', function (e) {
+          var b = e.target && e.target.closest ? e.target.closest('[data-ev-type]') : null;
+          if (b) applyType(b.getAttribute('data-ev-type'));
+        });
+        if (startEl && endEl) {
+          startEl.addEventListener('change', function () {
+            if (endEl.value && endEl.value < startEl.value) endEl.value = startEl.value;
+          });
+        }
+        applyType(type);
+        form.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var title = (titleEl.value || '').trim();
+          var startDate = startEl.value || '';
+          if (!title) { showErr(errBox, '일정 이름을 입력해 주세요.'); titleEl.focus(); return; }
+          if (!startDate) { showErr(errBox, '시작일을 골라 주세요.'); return; }
+          var endDate = type === 'exam' ? startDate : ((endEl && endEl.value) || startDate);
+          if (endDate < startDate) { showErr(errBox, '종료일은 시작일보다 빠를 수 없어요.'); return; }
+          errBox.hidden = true;
+          saveBtn.disabled = true; saveBtn.textContent = '저장 중…';
+          Store.saveEvent({
+            id: isEdit ? ev.id : '', type: type, title: title,
+            startDate: startDate, endDate: endDate, note: (noteEl.value || '').trim()
+          }).then(function (res) {
+            var saved = (res && res.record) || null;
+            if (saved) {
+              var eState = State.events;
+              eState.items = (eState.items || []).filter(function (x) { return x.id !== saved.id; }).concat([saved]).sort(evSort);
+              eState.loaded = true;
+              if (res && res.source) eState.source = res.source;
+            }
+            closeSheet();
+            render();
+            toast(res && res.ok === false ? '일정을 기기에 저장했어요 · 클라우드 저장은 잠시 뒤 다시 시도해 주세요' : (isEdit ? '일정을 수정했어요' : '일정을 추가했어요'));
+          }).catch(function (err) {
+            saveBtn.disabled = false; saveBtn.textContent = isEdit ? '저장' : '추가';
+            showErr(errBox, (err && err.message) || '일정을 저장하지 못했어요.');
+          });
+        });
+        setTimeout(function () { if (titleEl && !isEdit) titleEl.focus(); }, 60);
+      }
+    });
+  }
+
+  function confirmDeleteEvent(id) {
+    var ev = null;
+    (State.events.items || []).forEach(function (x) { if (x.id === id) ev = x; });
+    if (!ev) return;
+    var m = EVENT_TYPES[ev.type] || EVENT_TYPES.exam;
+    openSheet({
+      title: '일정을 삭제할까요?',
+      bodyHtml:
+        '<p class="sheet-msg"><b>' + m.ico + ' ' + esc(ev.title) + '</b> (' + esc(eventRangeLabel(ev)) + ') 일정을 지울까요?<br>학부모 화면에서도 바로 사라져요.</p>' +
+        '<div class="err-box" id="evDelErr" role="alert" hidden></div>' +
+        '<div class="sheet-actions">' +
+          '<button type="button" class="btn btn-line" data-close>취소</button>' +
+          '<button type="button" class="btn btn-danger" id="evDelYes">삭제</button>' +
+        '</div>',
+      onMount: function (sheet) {
+        var btn = $('#evDelYes', sheet);
+        var errBox = $('#evDelErr', sheet);
+        btn.addEventListener('click', function () {
+          btn.disabled = true; btn.textContent = '삭제 중…';
+          Store.deleteEvent(id).then(function (res) {
+            State.events.items = (State.events.items || []).filter(function (x) { return x.id !== id; });
+            if (res && res.source) State.events.source = res.source;
+            closeSheet();
+            render();
+            toast('일정을 삭제했어요');
+          }).catch(function (err) {
+            btn.disabled = false; btn.textContent = '삭제';
+            showErr(errBox, (err && err.message) || '일정을 삭제하지 못했어요.');
+          });
+        });
+      }
+    });
+  }
+
+  /* v4 — 학부모 화면: 다가오는 일정 카드 + 오늘 방학/휴원 배지 */
+  function parentEventsCardHtml() {
+    var e = State.events || {};
+    var items = upcomingEvents().slice(0, 3);
+    var listHtml;
+    if (items.length) {
+      listHtml = items.map(function (ev) {
+        var m = EVENT_TYPES[ev.type] || EVENT_TYPES.exam;
+        return '<div class="ev-item" data-ev-id="' + esc(ev.id) + '" data-ev-type="' + esc(ev.type) + '">' +
+          '<span class="ev-ico ' + m.cls + '" aria-hidden="true">' + m.ico + '</span>' +
+          '<span class="ev-body">' +
+            '<span class="ev-name">' + esc(ev.title) + '</span>' +
+            '<span class="ev-date">' + m.label + ' · ' + esc(eventRangeLabel(ev)) + '</span>' +
+            (ev.note ? '<span class="ev-note">' + esc(ev.note) + '</span>' : '') +
+          '</span>' +
+          '<span class="' + ddayCls(ev) + '">' + esc(ddayText(ev)) + '</span>' +
+        '</div>';
+      }).join('');
+    } else {
+      listHtml = '<div class="empty" style="padding:12px 4px">' + (e.loaded ? '다가오는 일정이 없어요.' : '일정을 불러오는 중이에요…') + '</div>';
+    }
+    return '<div class="card" id="parentEventsCard">' +
+      '<h3 class="card-title">📅 공부방 일정</h3>' +
+      eventsTodayBadgeHtml() +
+      '<div class="ev-list">' + listHtml + '</div>' +
+      (items.length ? '<p class="hint" style="margin-top:8px">다가오는 일정을 가까운 순서로 최대 3개까지 보여 드려요.</p>' : '') +
+      '</div>';
+  }
+
+  /* v4 — 수학게임 탭 상단 배너 (선택) */
+  function eventsGamesBannerHtml() {
+    var items = State.events.items || [];
+    if (!items.length) return '';
+    var active = activeTodayEvents();
+    if (active.length) {
+      return '<div class="ev-games-banner today" id="gamesEventsBanner">🌴 오늘은 공부방 방학/휴원일이에요' +
+        (active[0].title ? ' · ' + esc(active[0].title) : '') + '</div>';
+    }
+    var up = upcomingEvents()[0];
+    if (!up) return '';
+    var m = EVENT_TYPES[up.type] || EVENT_TYPES.exam;
+    return '<div class="ev-games-banner" id="gamesEventsBanner">' + m.ico + ' ' + esc(up.title) +
+      ' · <b class="' + ddayCls(up) + '">' + esc(ddayText(up)) + '</b>' +
+      ' <span class="egb-date">' + esc(eventRangeLabel(up)) + '</span></div>';
   }
 
   /* =========================================================
@@ -1580,6 +1928,7 @@
               State.parent.calMonth = monthOf(todayStr());
               State.parent.hwCheckedKey = '';
               State.parent.hwDoneToday = false;
+              State.events.loaded = false;
             } else {
               try { localStorage.removeItem(PARENT_REMEMBER_KEY); } catch (e) {}
               State.parent.phase = 'login';
@@ -1650,6 +1999,7 @@
         p.calMonth = monthOf(todayStr());
         p.hwCheckedKey = '';
         p.hwDoneToday = false;
+        State.events.loaded = false;
         if (p.remember) lsSet(PARENT_REMEMBER_KEY, JSON.stringify({ name: name, code: code }));
         else { try { localStorage.removeItem(PARENT_REMEMBER_KEY); } catch (e) {} }
         render();
@@ -1785,6 +2135,8 @@
 
       '<div class="hw-badge" id="parentHomeworkBadge"' + (p.hwDoneToday ? '' : ' hidden') + '>📚 오늘 숙제 보상 +30🪙 받았어요!</div>' +
 
+      parentEventsCardHtml() +
+
       '<div class="card">' +
         '<div class="cal-head">' +
           '<button type="button" class="icon-btn" data-act="cal-prev" aria-label="이전 달">‹</button>' +
@@ -1802,6 +2154,11 @@
       '<div class="card">' +
         '<h3 class="card-title">💬 선생님 한마디</h3>' +
         commentHtml +
+      '</div>' +
+
+      '<div class="card sc-card" id="parentScoreChart">' +
+        '<h3 class="card-title">📈 단원평가 성취도</h3>' +
+        scoreChartHtml(scores, 'parent') +
       '</div>' +
 
       '<div class="card">' +
@@ -1829,6 +2186,10 @@
       });
     }
     parentCheckHomeworkBadge();
+    /* v4 — 학부모 화면이 열리면 다가오는 일정·D-day 를 불러온다 */
+    if (State.parent.phase === 'dashboard' && State.parent.session && !State.events.loaded && !State.events.loading) {
+      loadEvents();
+    }
   }
 
   /* ---------- v3: 오늘 숙제 보상 배지 (`📚 오늘 숙제 보상 +30🪙 받았어요!`) ---------- */
@@ -1999,7 +2360,7 @@
 
   function gamesHtml() {
     var g = State.games;
-    var html = demoBannerHtml();
+    var html = demoBannerHtml() + eventsGamesBannerHtml();
     if (g.phase !== 'lobby' || !g.session) return html + gamesLoginHtml();
     return html + gamesLobbyHtml();
   }
@@ -2432,6 +2793,7 @@
       }
       case 't-sub':
         t.sub = target.getAttribute('data-sub') || 'students';
+        if (t.sub === 'events') { State.events.loaded = false; State.events.loading = false; loadEvents({ pushLocal: true }); }
         render();
         window.scrollTo(0, 0);
         if (t.sub === 'report') {
@@ -2479,6 +2841,18 @@
       case 'report-next-month': changeReportPeriod(null, addMonths(t.reportMonth, 1)); break;
       case 'report-image': saveReportImage(); break;
       case 'report-text': copyReportText(); break;
+
+      /* --- v4: 성취도 그래프 · 일정·휴원 --- */
+      case 'sc-point': if (window.GWScoreChart) GWScoreChart.pick(target); break;
+      case 'add-event': openEventSheet(null); break;
+      case 'edit-event': {
+        var evId = target.getAttribute('data-id');
+        var evRec = null;
+        (State.events.items || []).forEach(function (x) { if (x.id === evId) evRec = x; });
+        if (evRec) openEventSheet(evRec);
+        break;
+      }
+      case 'delete-event': confirmDeleteEvent(target.getAttribute('data-id')); break;
 
       /* --- 수강료 (v3 · 원장님 전용) --- */
       case 'tuition-prev-month': loadTuitionMonth(addMonths(t.tuitionMonth, -1)); break;
@@ -2594,6 +2968,16 @@
   function init() {
     initGamesState();
     renderModeChip();
+    /* v4 — 기기에 캐시된 일정으로 시작(네트워크 요청 없음). 학부모·원장님 화면을 열면 새로 고쳐 불러온다. */
+    try { State.events.items = (Store.peekEventsLocal && Store.peekEventsLocal()) || []; } catch (e) { State.events.items = []; }
+    /* v4 — 성취도 그래프 점 선택을 키보드(Enter/Space)로도 */
+    $('#main').addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var t = e.target && e.target.closest ? e.target.closest('[data-act="sc-point"]') : null;
+      if (!t) return;
+      e.preventDefault();
+      if (window.GWScoreChart) GWScoreChart.pick(t);
+    });
     /* 루트 게임 5종은 game-bridge 가 없어 ready 메시지를 보내지 않으므로
        iframe 의 load 로도 로딩 가리개를 반드시 걷어 준다. */
     $('#gameFrame').addEventListener('load', function () {

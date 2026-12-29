@@ -594,6 +594,70 @@
     return out;
   }
 
+  /* ---------------------------------------------------- v4: 일정 · 휴원 (로컬 우선 + 클라우드 선택 연동)
+     · 로컬 저장 키: gw_events_v1  { version:1, items:[{id,type,title,startDate,endDate,note,updatedAt}] }
+     · type: 'exam'(시험·대회) | 'vacation'(방학) | 'closure'(휴원)
+     · Supabase 에 public.study_events 표가 있으면 자동 sync(읽기 anon 공개 · 쓰기 is_admin()),
+       없으면(404 · PGRST205) 조용히 기기 저장으로 폴백한다. */
+  var EVENTS_KEY = 'gw_events_v1';
+  var EVENT_TYPES = ['exam', 'vacation', 'closure'];
+  var v4Cloud = { events: 'unknown' }; /* unknown | cloud | local */
+
+  function readEventsDb() {
+    var db = v3ReadJson(EVENTS_KEY, null);
+    if (!db || typeof db !== 'object' || !Array.isArray(db.items)) db = { version: 1, items: [] };
+    return db;
+  }
+  function writeEventsDb(db) { v3WriteJson(EVENTS_KEY, db); }
+
+  function cleanEvent(rec) {
+    if (!rec || typeof rec !== 'object') return null;
+    var type = EVENT_TYPES.indexOf(rec.type) >= 0 ? rec.type : 'exam';
+    var startDate = String(rec.startDate || rec.start_date || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) return null;
+    var endDate = String(rec.endDate || rec.end_date || startDate || '').slice(0, 10);
+    if (type === 'exam' || !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) endDate = startDate;
+    if (endDate < startDate) endDate = startDate;
+    var title = String(rec.title == null ? '' : rec.title).trim().slice(0, 60);
+    if (!title) title = type === 'vacation' ? '방학' : (type === 'closure' ? '휴원' : '일정');
+    return {
+      id: String(rec.id || ''),
+      type: type,
+      title: title,
+      startDate: startDate,
+      endDate: endDate,
+      note: String(rec.note == null ? '' : rec.note).trim().slice(0, 200),
+      updatedAt: String(rec.updatedAt || rec.updated_at || '')
+    };
+  }
+  function mapEvent(r) {
+    return cleanEvent({
+      id: r.id || '', type: r.type, title: r.title,
+      startDate: r.start_date, endDate: r.end_date, note: r.note, updatedAt: r.updated_at || ''
+    }) || { id: r.id || '', type: 'exam', title: String(r.title || '일정'), startDate: String(r.start_date || '').slice(0, 10), endDate: String(r.end_date || r.start_date || '').slice(0, 10), note: String(r.note || ''), updatedAt: r.updated_at || '' };
+  }
+  function sortEvents(list) {
+    return (list || []).slice().sort(function (a, b) {
+      if (a.startDate !== b.startDate) return a.startDate < b.startDate ? -1 : 1;
+      if (a.endDate !== b.endDate) return a.endDate < b.endDate ? -1 : 1;
+      var ta = String(a.title || ''), tb = String(b.title || '');
+      if (ta !== tb) return ta < tb ? -1 : 1;
+      return String(a.id) < String(b.id) ? -1 : 1;
+    });
+  }
+  function readEventsLocal() {
+    var out = [];
+    readEventsDb().items.forEach(function (x) { var c = cleanEvent(x); if (c) out.push(c); });
+    return sortEvents(out);
+  }
+
+  /* 공개 읽기(로그인 없이 anon key 로만) — study_events 는 공부방 일정이라 공개 읽기 허용 */
+  function anonGet(path) {
+    return fetch(SUPABASE_URL + path, {
+      headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + SUPABASE_ANON_KEY }
+    }).then(parseHttpJson);
+  }
+
   /* ---------------------------------------------------- 데모: 교사 인증 */
   function demoTeacherSession() {
     var on = false;
@@ -1178,6 +1242,77 @@
     },
 
     v3Status: function () { return { tuition: v3Cloud.tuition, homework: v3Cloud.homework }; },
+
+    /* ---------- v4: 일정 · 휴원 (로컬 우선 + 클라우드 선택) ---------- */
+    /* 기기에 캐시된 일정만 동기로 읽는다 (네트워크 요청 없음) */
+    peekEventsLocal: function () {
+      return clone(readEventsLocal());
+    },
+
+    listEvents: function (opts) {
+      opts = opts || {};
+      var local = readEventsLocal();
+      if (!IS_CLOUD || v4Cloud.events === 'local') {
+        return Promise.resolve({ ok: true, source: 'local', items: local });
+      }
+      return anonGet('/rest/v1/study_events?select=*&order=start_date.asc,end_date.asc').then(function (rows) {
+        v4Cloud.events = 'cloud';
+        var cloud = sortEvents((rows || []).map(mapEvent).filter(function (e) { return e && e.startDate; }));
+        /* 클라우드에 아직 없는 기기 저장 일정은 지우지 않고 합친다 (SQL 실행 전에 적어 둔 일정 보호) */
+        var cloudIds = {};
+        cloud.forEach(function (e) { if (e.id) cloudIds[e.id] = true; });
+        var localOnly = local.filter(function (e) { return e.id && !cloudIds[e.id]; });
+        var merged = sortEvents(cloud.concat(localOnly));
+        var db = readEventsDb();
+        db.items = clone(merged);
+        writeEventsDb(db);
+        if (opts.pushLocal && localOnly.length) {
+          localOnly.forEach(function (e) { Store.saveEvent(e).catch(function () {}); });
+        }
+        return { ok: true, source: 'cloud', items: merged, localOnly: localOnly.length };
+      }).catch(function (err) {
+        if (isMissingTableErr(err)) v4Cloud.events = 'local';
+        return { ok: true, source: 'local', items: local, fallback: true, error: (err && err.message) || '' };
+      });
+    },
+
+    saveEvent: function (rec) {
+      var clean = cleanEvent(rec);
+      if (!clean) return Promise.reject(new Error('일정 날짜를 확인해 주세요.'));
+      if (!clean.id) clean.id = uid();
+      clean.updatedAt = nowIso();
+      var db = readEventsDb();
+      db.items = sortEvents(db.items.map(function (x) { return cleanEvent(x); }).filter(Boolean).filter(function (x) { return x.id !== clean.id; }).concat([clone(clean)]));
+      writeEventsDb(db);
+      if (!IS_CLOUD || v4Cloud.events === 'local') return Promise.resolve({ ok: true, source: 'local', record: clean, fallback: IS_CLOUD });
+      return rest('POST', '/rest/v1/study_events?on_conflict=id', {
+        id: clean.id, type: clean.type, title: clean.title,
+        start_date: clean.startDate, end_date: clean.endDate,
+        note: clean.note, updated_at: nowIso()
+      }, 'resolution=merge-duplicates,return=representation').then(function (rows) {
+        v4Cloud.events = 'cloud';
+        return { ok: true, source: 'cloud', record: rows && rows[0] ? mapEvent(rows[0]) : clean };
+      }).catch(function (err) {
+        if (isMissingTableErr(err)) { v4Cloud.events = 'local'; return { ok: true, source: 'local', record: clean, fallback: true }; }
+        return { ok: false, source: 'local', record: clean, error: (err && err.message) || 'save_failed' };
+      });
+    },
+
+    deleteEvent: function (id) {
+      id = String(id || '');
+      var db = readEventsDb();
+      db.items = sortEvents(db.items.map(function (x) { return cleanEvent(x); }).filter(Boolean).filter(function (x) { return x.id !== id; }));
+      writeEventsDb(db);
+      if (!IS_CLOUD || v4Cloud.events === 'local') return Promise.resolve({ ok: true, source: 'local', fallback: IS_CLOUD });
+      return rest('DELETE', '/rest/v1/study_events?id=eq.' + encodeURIComponent(id), undefined, 'return=minimal')
+        .then(function () { v4Cloud.events = 'cloud'; return { ok: true, source: 'cloud' }; })
+        .catch(function (err) {
+          if (isMissingTableErr(err)) { v4Cloud.events = 'local'; return { ok: true, source: 'local', fallback: true }; }
+          return { ok: false, source: 'local', error: (err && err.message) || 'delete_failed' };
+        });
+    },
+
+    v4Status: function () { return { events: v4Cloud.events }; },
 
     /* 데모 모드 전용 도우미 */
     demoReset: demoReset,
