@@ -63,8 +63,10 @@ guwolseo-games-pwa/
    - Branch: **main** / **/ (root)** → **Save**
 4. 1~2분 기다린 뒤 `https://<아이디>.github.io/guwolseo-math-games/` 를 엽니다.
 
-> 이 프로젝트의 현재 배포 주소: <https://ruddmsdh27-sys.github.io/guwolseo-math-games/>
-> 저장소: <https://github.com/ruddmsdh27-sys/guwolseo-math-games>
+> 이 프로젝트의 현재 배포 주소: <https://ruddmsdh27-sys.github.io/Guwolseo-math-games/>
+> 저장소: <https://github.com/ruddmsdh27-sys/Guwolseo-math-games>
+>
+> GitHub Pages 주소는 저장소 이름의 대소문자를 그대로 따릅니다(대문자 `G`). 주소를 소문자로 쓰고 싶으면 저장소 Settings → General → Repository name을 `guwolseo-math-games`로 바꾸면 새 주소가 소문자로 발급됩니다.
 
 ---
 
