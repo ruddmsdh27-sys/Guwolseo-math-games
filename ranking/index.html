@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#1E3A8A">
+<title>공부방 랭킹 보드 · 구월서 수학게임</title>
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<link rel="icon" type="image/png" href="../icons/icon-96.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="구월서 공부방">
+<style>
+@font-face{ font-family:'Jua'; font-style:normal; font-weight:400; font-display:swap; src:url('../fonts/Jua-Regular.woff2') format('woff2'); }
+
+/* =========================================================
+   「공부방 랭킹 보드」 — 구월서 수학게임
+   · gs_students 목록 전체를 읽어 5개 탭(종합 코인 · 게임별)으로 순위를 보여 준다.
+   · 모든 기록은 읽기만 한다(localStorage). 서버 없음 · 개인정보 없음.
+   ========================================================= */
+:root{
+  --navy:#1E3A8A;
+  --navy-deep:#16235C;
+  --blue:#3F7BF6;
+  --sky:#A9DEF5;
+  --paper:#FFFDF6;
+  --ink:#223055;
+  --ink2:#566688;
+  --line:#CDE4F0;
+  --chip:#EAF2FB;
+  --gold:#FFD43B;
+  --gold-ink:#6B4B00;
+  --purple:#6842D9;
+  --purple-deep:#4827A8;
+  --tb-h:56px;
+  --app-max:560px;
+  --shadow:0 5px 0 #C9D8EC, 0 10px 18px rgba(24,66,104,.16);
+}
+*{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+[hidden]{ display:none !important; }
+html,body{ margin:0; padding:0; }
+html{ background:#A9DEF5; -webkit-text-size-adjust:100%; }
+body{
+  min-height:100dvh;
+  font-family:'Pretendard','Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',system-ui,sans-serif;
+  color:var(--ink); font-size:15px; line-height:1.4;
+  background-color:var(--sky);
+  background-image:radial-gradient(circle, rgba(255,255,255,.55) 3px, transparent 3.6px), linear-gradient(180deg, rgba(255,255,255,.45), rgba(255,255,255,0) 340px);
+  background-size:26px 26px, 100% 100%;
+  overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+button{ font:inherit; color:inherit; border:0; background:none; padding:0; cursor:pointer; touch-action:manipulation; }
+a{ color:inherit; }
+
+/* ---------- 상단 바 ---------- */
+#topbar{
+  position:fixed; top:0; left:50%; transform:translateX(-50%);
+  width:100%; max-width:var(--app-max); z-index:40;
+  padding-top:env(safe-area-inset-top);
+  background:rgba(255,255,255,.94);
+  -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
+  border-bottom:2px solid #DCE6F5;
+}
+.tb-inner{ height:var(--tb-h); display:flex; align-items:center; gap:5px; padding:0 8px 0 12px; }
+.tb-title{
+  display:flex; align-items:center; gap:5px; min-width:0; flex:1 1 auto;
+  font-family:'Jua','Pretendard',sans-serif; font-size:clamp(15px,4.3vw,19px); color:var(--navy);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.tb-title .tb-mark{ font-size:18px; flex:0 0 auto; }
+.tb-chips{ display:flex; align-items:center; gap:5px; flex:0 0 auto; }
+.tb-btn{
+  min-width:44px; height:44px; border-radius:14px; display:inline-flex; align-items:center; justify-content:center;
+  background:var(--chip); border:2px solid var(--line); font-size:18px; text-decoration:none;
+}
+.tb-btn:active{ transform:translateY(1px); }
+
+#app{
+  width:100%; max-width:var(--app-max); margin:0 auto; min-width:0;
+  padding:calc(var(--tb-h) + env(safe-area-inset-top) + 12px) 12px calc(30px + env(safe-area-inset-bottom));
+  display:flex; flex-direction:column; gap:12px;
+}
+
+/* ---------- 학생 바 ---------- */
+.student-bar{
+  width:100%; display:flex; align-items:center; gap:8px;
+  background:#fff; border:2px solid var(--line); border-radius:16px;
+  padding:6px 12px; min-height:46px;
+  box-shadow:0 3px 0 var(--line); cursor:pointer;
+}
+.student-bar:active{ transform:translateY(2px); box-shadow:0 1px 0 var(--line); }
+.student-bar .sb-ico{ font-size:18px; flex:0 0 auto; }
+.student-bar .sb-label{ font-size:12px; font-weight:800; color:#5C6A8A; white-space:nowrap; }
+.student-bar .sb-name{ font-family:'Jua',sans-serif; font-size:17px; color:var(--navy); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.student-bar .sb-change{ margin-left:auto; font-size:12.5px; font-weight:800; color:var(--purple); white-space:nowrap; }
+
+/* ---------- 히어로 ---------- */
+.hero{
+  position:relative; overflow:hidden; display:flex; align-items:center; gap:13px;
+  padding:15px 16px; border-radius:24px; color:#fff;
+  background:linear-gradient(155deg,#16235C 0%,#1E3A8A 48%,#3F7BF6 100%);
+  box-shadow:0 5px 0 rgba(16,30,80,.22), 0 12px 22px rgba(24,66,104,.2);
+}
+.hero::before{
+  content:""; position:absolute; inset:0;
+  background:radial-gradient(circle at 90% 10%, rgba(255,212,59,.35), rgba(255,212,59,0) 42%), radial-gradient(circle, rgba(255,255,255,.12) 2px, transparent 2.6px);
+  background-size:auto, 22px 22px; pointer-events:none;
+}
+.hero .hero-ico{ position:relative; font-size:42px; line-height:1; flex:0 0 auto; filter:drop-shadow(0 3px 0 rgba(6,16,56,.35)); }
+.hero .hero-text{ position:relative; min-width:0; }
+.hero .kicker{ margin:0 0 2px; font-size:11.5px; font-weight:800; color:#BFD8FF; letter-spacing:.02em; }
+.hero h1{ margin:0; font-family:'Jua','Pretendard',sans-serif; font-weight:400; font-size:clamp(21px,5.8vw,26px); line-height:1.15; text-shadow:0 2px 0 rgba(6,16,56,.35); }
+.hero .sub{ margin:4px 0 0; font-size:12.5px; font-weight:700; color:#DCE9FF; word-break:keep-all; }
+
+/* ---------- 탭 ---------- */
+.tabs{
+  display:flex; gap:7px; overflow-x:auto; padding:2px 2px 7px; margin:0 -2px;
+  scrollbar-width:none; -webkit-overflow-scrolling:touch;
+}
+.tabs::-webkit-scrollbar{ display:none; }
+.tab{
+  flex:0 0 auto; display:inline-flex; align-items:center; gap:4px;
+  min-height:44px; padding:0 14px; border-radius:999px;
+  border:2px solid #fff; background:#fff; color:#3E5175;
+  font-size:13.5px; font-weight:800; white-space:nowrap;
+  box-shadow:0 3px 0 #C9D8EC;
+}
+.tab .t-ico{ font-size:14px; line-height:1; }
+.tab:active{ transform:translateY(2px); box-shadow:none; }
+.tab[aria-selected="true"]{
+  background:var(--purple); border-color:var(--purple-deep); color:#fff;
+  box-shadow:0 3px 0 var(--purple-deep);
+}
+
+/* ---------- 패널 ---------- */
+.panel{
+  background:var(--paper); border-radius:24px; padding:14px;
+  border:2px solid var(--paper); box-shadow:var(--shadow);
+}
+.panel-head{ display:flex; flex-direction:column; gap:2px; margin-bottom:8px; }
+.panel-head h2{
+  margin:0; font-family:'Jua','Pretendard',sans-serif; font-weight:400;
+  font-size:19px; line-height:1.25; color:var(--ink); display:flex; align-items:center; gap:6px;
+}
+.panel-note{ margin:0; font-size:12px; font-weight:700; color:var(--ink2); }
+
+/* ---------- 시상대 (포디움) ---------- */
+.podium{
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px;
+  align-items:end; padding-top:8px;
+}
+.pod{ display:flex; flex-direction:column; align-items:center; gap:3px; min-width:0; position:relative; }
+.pod .crown{ height:22px; font-size:20px; line-height:22px; }
+.pod .avatar{
+  width:60px; height:60px; border-radius:50%; background:#FFFFFF; overflow:hidden;
+  display:flex; align-items:center; justify-content:center;
+  border:3.5px solid #C9D8EC; box-shadow:0 3px 0 rgba(24,66,104,.12);
+}
+.pod .avatar svg{ width:88%; height:88%; display:block; }
+.pod .avatar .paw{ font-size:25px; opacity:.32; }
+.pod .name{
+  max-width:100%; display:flex; align-items:center; justify-content:center; gap:3px;
+  font-weight:800; font-size:14px; color:var(--ink);
+}
+.pod .name .nm-t{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pod .score{ font-family:'Jua',sans-serif; font-weight:400; font-size:19px; line-height:1.15; color:var(--navy); white-space:nowrap; }
+.pod .sub{ font-size:10.5px; font-weight:800; color:#6B7A99; white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; padding-bottom:4px; }
+.pod .block{
+  width:100%; border-radius:14px 14px 0 0; display:flex; align-items:center; justify-content:center;
+  font-size:24px; line-height:1;
+}
+.pod.first .block{ height:78px; background:linear-gradient(180deg,#FFD43B,#F2B705); box-shadow:0 4px 0 #C79200; }
+.pod.second .block{ height:56px; background:linear-gradient(180deg,#D6E0EE,#AFC0D8); box-shadow:0 4px 0 #8798B3; }
+.pod.third .block{ height:44px; background:linear-gradient(180deg,#F0C39A,#D99A66); box-shadow:0 4px 0 #B07845; }
+.pod.first .avatar{ width:68px; height:68px; border-color:#FFD43B; }
+.pod.second .avatar{ border-color:#C5D2E4; }
+.pod.third .avatar{ border-color:#E3AE80; }
+.pod.empty .avatar{ background:#F1F6FC; border-color:#DCE7F5; border-style:dashed; box-shadow:none; }
+.pod.empty .name{ color:#8FA3BF; font-size:12.5px; }
+.pod.empty .score{ color:#B4C3D8; }
+.pod.empty .block{ opacity:.45; }
+.pod.me .avatar{ box-shadow:0 0 0 4px rgba(104,66,217,.28), 0 3px 0 rgba(24,66,104,.12); }
+.pod.me .score{ color:var(--purple); }
+.me-badge{
+  flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center;
+  min-height:17px; padding:0 6px; border-radius:999px;
+  background:var(--purple); color:#fff; font-size:10px; font-weight:800; line-height:1;
+}
+
+/* ---------- 4등~ 순위 목록 ---------- */
+.rank-list{ display:flex; flex-direction:column; gap:7px; }
+.rank-row{
+  display:flex; align-items:center; gap:9px; padding:8px 10px;
+  border-radius:16px; background:#F6FAFF; border:2px solid #DCEAF8;
+}
+.rank-row.me{ background:#F3EEFF; border-color:var(--purple); box-shadow:0 3px 0 #CDBBF3; }
+.rank-row .no{
+  flex:0 0 30px; width:30px; height:30px; border-radius:50%; background:#EAF2FB; color:#3E5175;
+  display:flex; align-items:center; justify-content:center; font-family:'Jua',sans-serif; font-size:15px;
+}
+.rank-row.me .no{ background:var(--purple); color:#fff; }
+.rank-row .mini{
+  flex:0 0 36px; width:36px; height:36px; border-radius:50%; background:#fff; border:2px solid #DCEAF8;
+  display:flex; align-items:center; justify-content:center; overflow:hidden;
+}
+.rank-row .mini svg{ width:88%; height:88%; display:block; }
+.rank-row .mini .paw{ font-size:17px; opacity:.3; }
+.rank-row .who{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px; }
+.rank-row .who b{ display:flex; align-items:center; gap:4px; font-size:14.5px; color:var(--ink); min-width:0; }
+.rank-row .who b .nm-t{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.rank-row .who small{ font-size:11px; font-weight:800; color:#6B7A99; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rank-row .val{ flex:0 0 auto; text-align:right; font-family:'Jua',sans-serif; font-size:19px; color:var(--navy); white-space:nowrap; }
+.rank-row.me .val{ color:var(--purple); }
+.list-empty{
+  margin:2px 0 0; padding:12px; border-radius:14px; background:#F6FAFF; border:2px dashed #D3E2F3;
+  font-size:12.5px; font-weight:800; color:#7B8CA8; text-align:center; line-height:1.5;
+}
+
+/* ---------- 안내 ---------- */
+.db-note{
+  margin:0; padding:12px 14px; border-radius:18px;
+  background:#FFF8E1; border:2px solid #F2D98B; color:#6B520A;
+  font-size:12.5px; font-weight:800; line-height:1.55; text-align:center;
+  word-break:keep-all;
+}
+.foot{ margin:0; text-align:center; font-size:11.5px; font-weight:700; color:#3D6183; }
+
+@media (min-width:600px){
+  #app{ padding-left:20px; padding-right:20px; }
+}
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{ animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+}
+</style>
+</head>
+<body>
+
+<header id="topbar">
+  <div class="tb-inner">
+    <div class="tb-title"><span class="tb-mark" aria-hidden="true">🏆</span><span>공부방 랭킹 보드</span></div>
+    <div class="tb-chips">
+      <a id="roomLink" class="tb-btn" href="../room/index.html" aria-label="내 방 꾸미기로 가기" title="내 방 꾸미기">🛏️</a>
+      <a id="portalLink" class="tb-btn" href="../index.html#games" aria-label="게임센터로 가기" title="게임센터">🏠</a>
+    </div>
+  </div>
+</header>
+
+<main id="app">
+  <button class="student-bar" id="studentBar" type="button" data-gs-student-picker aria-label="학생 바꾸기">
+    <span class="sb-ico" aria-hidden="true">🧒</span>
+    <span class="sb-label">지금 노는 친구</span>
+    <b class="sb-name" data-gs-student-name>게스트</b>
+    <span class="sb-change">바꾸기 ▾</span>
+  </button>
+
+  <section class="hero" aria-label="공부방 랭킹 보드">
+    <div class="hero-ico" aria-hidden="true">🏆</div>
+    <div class="hero-text">
+      <p class="kicker">구월서 공부방</p>
+      <h1>공부방 랭킹 보드</h1>
+      <p class="sub">코인과 최고 기록으로 우리 공부방 영웅을 뽑아요!</p>
+    </div>
+  </section>
+
+  <div class="tabs" id="tabs" role="tablist" aria-label="순위 종류"></div>
+
+  <section class="panel" aria-labelledby="boardTitle">
+    <div class="panel-head">
+      <h2 id="boardTitle">🏅 시상대</h2>
+      <p class="panel-note" id="boardNote">네 게임에서 모은 코인을 모두 더한 순위예요.</p>
+    </div>
+    <div class="podium" id="podium"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="listTitle">
+    <div class="panel-head">
+      <h2 id="listTitle">📋 4등부터 이어서</h2>
+      <p class="panel-note" id="listNote">시상대 아래 친구들의 순위예요.</p>
+    </div>
+    <div class="rank-list" id="rankList"></div>
+  </section>
+
+  <p class="db-note" id="dbNote">💡 지금은 이 기기에 등록된 친구들 순위예요! 무료 DB 연결 시 집에서도 실시간 전체 순위로 확장돼요.</p>
+  <p class="foot">기록은 이 기기에만 저장돼요 · 개인정보 없음</p>
+</main>
+
+<script src="../student.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function num(key) {
+    try {
+      var v = window.localStorage.getItem(key);
+      if (v === null || v === '') return 0;
+      var n = parseInt(v, 10);
+      return isNaN(n) || n < 0 ? 0 : n;
+    } catch (e) { return 0; }
+  }
+  function readJSON(key) {
+    try {
+      var v = window.localStorage.getItem(key);
+      return v ? JSON.parse(v) : null;
+    } catch (e) { return null; }
+  }
+
+  /* =========================================================
+     1. 지금 노는 친구 · 친구 목록
+     ========================================================= */
+  var ME = window.GS.resolveStudent();
+  try {
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+    }
+  } catch (e) {}
+  document.body.setAttribute('data-student', ME);
+
+  function loadStudents() {
+    var list = readJSON('gs_students');
+    var out = [];
+    if (Array.isArray(list)) {
+      list.forEach(function (v) {
+        var n = String(v == null ? '' : v).replace(/[^0-9A-Za-z가-힣ㄱ-ㅎㅏ-ㅣ]/g, '').slice(0, 10);
+        if (n && out.indexOf(n) < 0) out.push(n);
+      });
+    }
+    if (!out.length) out = ['게스트'];
+    if (out.indexOf(ME) < 0) out.push(ME);
+    return out;
+  }
+
+  /* =========================================================
+     2. 기록 읽기 (읽기만 한다)
+     ========================================================= */
+  function metricsOf(name) {
+    var addC = num('addsub_' + name + '_coins');
+    var guC = num('gugudan_' + name + '_coins');
+    var yoC = num('yorisu_' + name + '_coins');
+    var geC = num('geo_' + name + '_coins');
+    var earned = addC + guC + yoC + geC;
+    var spent = num('room_' + name + '_spent');
+    var avail = Math.max(0, earned - spent);
+
+    var addBest = 0;
+    for (var i = 1; i <= 4; i++) addBest = Math.max(addBest, num('addsub_' + name + '_best_' + i));
+    var guBest = num('gugudan_' + name + '_best_all');
+    var yoClears = num('yorisu_' + name + '_clears');
+    var yoStars = 0;
+    for (var s = 1; s <= 12; s++) yoStars += num('yorisu_' + name + '_stars_' + s);
+    var geBest = 0;
+    for (var g = 1; g <= 3; g++) geBest = Math.max(geBest, num('geo_' + name + '_best_' + g));
+
+    var eq = readJSON('room_' + name + '_equipped');
+    var pet = (eq && typeof eq === 'object' && typeof eq.pet === 'string') ? eq.pet : '';
+
+    return {
+      addC: addC, guC: guC, yoC: yoC, geC: geC,
+      earned: earned, spent: spent, avail: avail,
+      addBest: addBest, guBest: guBest, yoClears: yoClears, yoStars: yoStars, geBest: geBest,
+      pet: pet
+    };
+  }
+
+  /* =========================================================
+     3. 탭 정의
+     ========================================================= */
+  var TABS = [
+    { id: 'total',   label: '종합 코인',  ico: '🪙',
+      note: '네 게임에서 모은 코인을 모두 더한 순위예요.',
+      val: function (m) { return m.earned; }, unit: '코인',
+      sub: function (m) { return '남은 ' + m.avail + '코인'; } },
+    { id: 'addsub',  label: '덧셈·뺄셈',  ico: '🎈',
+      note: '팡팡 덧셈·뺄셈 최고 점수 순위예요 (4단계 중 가장 높은 기록).',
+      val: function (m) { return m.addBest; }, unit: '점',
+      sub: function (m) { return '🪙 ' + m.addC + '코인'; } },
+    { id: 'gugudan', label: '구구단 계단', ico: '🪜',
+      note: '무한의 구구단 계단에서 가장 높이 오른 계단 순위예요.',
+      val: function (m) { return m.guBest; }, unit: '계단',
+      sub: function (m) { return '🪙 ' + m.guC + '코인'; } },
+    { id: 'racing',  label: '블록 레이싱', ico: '🏎️',
+      note: '블록 레이싱 완주 횟수 순위예요 (모은 별·코인도 함께 봐요).',
+      val: function (m) { return m.yoClears; }, unit: '판',
+      sub: function (m) { return '⭐ ' + m.yoStars + ' · 🪙 ' + m.yoC; } },
+    { id: 'geo',     label: '입체도형',    ico: '🧊',
+      note: '입체도형 챌린지 최고 점수 순위예요 (3개 모드 중 가장 높은 기록).',
+      val: function (m) { return m.geBest; }, unit: '점',
+      sub: function (m) { return '🪙 ' + m.geC + '코인'; } }
+  ];
+
+  var state = { tab: 'total' };
+
+  /* =========================================================
+     4. 펫 미니 아이콘 (내 방 꾸미기에서 장착한 펫)
+     ========================================================= */
+  var PET_MINI = {
+    pet_cat: [
+      '<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false"><g>',
+        '<path d="M28 88 Q8 92 10 72 Q12 62 20 68" fill="none" stroke="#F0DCC0" stroke-width="8" stroke-linecap="round"/>',
+        '<ellipse cx="50" cy="78" rx="24" ry="21" fill="#FFF8EC" stroke="#E3CBA8" stroke-width="2.4"/>',
+        '<path d="M31 38 L29 14 L46 27 Z" fill="#FFF8EC" stroke="#E3CBA8" stroke-width="2.4" stroke-linejoin="round"/>',
+        '<path d="M69 38 L71 14 L54 27 Z" fill="#FFF8EC" stroke="#E3CBA8" stroke-width="2.4" stroke-linejoin="round"/>',
+        '<path d="M33.5 34 L32.5 22 L41 27.5 Z" fill="#FFB3C7"/><path d="M66.5 34 L67.5 22 L59 27.5 Z" fill="#FFB3C7"/>',
+        '<circle cx="50" cy="48" r="22" fill="#FFF8EC" stroke="#E3CBA8" stroke-width="2.4"/>',
+        '<ellipse cx="59" cy="39" rx="8" ry="5" fill="#FFC78F"/>',
+        '<path d="M37 49 q4 4 8 0 M55 49 q4 4 8 0" fill="none" stroke="#5B4636" stroke-width="2.8" stroke-linecap="round"/>',
+        '<path d="M48 55.5 h4 l-2 2.6 z" fill="#FF8FA8"/>',
+        '<path d="M50 58 q-3 3.6 -6 1.2 M50 58 q3 3.6 6 1.2" fill="none" stroke="#5B4636" stroke-width="2.2" stroke-linecap="round"/>',
+        '<path d="M35 67 Q50 74 65 67" fill="none" stroke="#FF6B6B" stroke-width="4.4" stroke-linecap="round"/>',
+        '<circle cx="50" cy="71" r="4.4" fill="#FFD43B" stroke="#D9A400" stroke-width="1.4"/>',
+      '</g></svg>'
+    ].join(''),
+    pet_dog: [
+      '<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false"><g>',
+        '<path d="M26 84 Q8 82 12 64" fill="none" stroke="#F1CE97" stroke-width="8" stroke-linecap="round"/>',
+        '<ellipse cx="50" cy="79" rx="23" ry="20" fill="#F8D8A6" stroke="#D9B27C" stroke-width="2.4"/>',
+        '<ellipse cx="50" cy="84" rx="13" ry="13" fill="#FFF1D8"/>',
+        '<ellipse cx="26" cy="46" rx="9" ry="17" fill="#C98F55" transform="rotate(14 26 46)"/>',
+        '<ellipse cx="74" cy="46" rx="9" ry="17" fill="#C98F55" transform="rotate(-14 74 46)"/>',
+        '<circle cx="50" cy="46" r="22" fill="#F8D8A6" stroke="#D9B27C" stroke-width="2.4"/>',
+        '<circle cx="39" cy="43" r="3.6" fill="#3B2C1E"/><circle cx="38" cy="42" r="1.2" fill="#FFFFFF"/>',
+        '<circle cx="61" cy="43" r="3.6" fill="#3B2C1E"/><circle cx="60" cy="42" r="1.2" fill="#FFFFFF"/>',
+        '<ellipse cx="50" cy="56" rx="11" ry="9" fill="#FFF1D8"/>',
+        '<ellipse cx="50" cy="51" rx="4.6" ry="3.4" fill="#4A3728"/>',
+        '<path d="M46 60 q4 7 8 0 z" fill="#FF8FA8"/>',
+        '<path d="M36 66 Q50 72 64 66" fill="none" stroke="#4D94CF" stroke-width="4.4" stroke-linecap="round"/>',
+        '<circle cx="50" cy="70" r="4" fill="#FFD43B" stroke="#D9A400" stroke-width="1.4"/>',
+      '</g></svg>'
+    ].join(''),
+    pet_capybara: [
+      '<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false"><g>',
+        '<circle cx="34" cy="31" r="6" fill="#A87A50"/><circle cx="70" cy="31" r="6" fill="#A87A50"/>',
+        '<rect x="22" y="56" width="58" height="42" rx="18" fill="#B98A5E" stroke="#8F6740" stroke-width="2.4"/>',
+        '<rect x="30" y="24" width="44" height="44" rx="19" fill="#C2956A" stroke="#8F6740" stroke-width="2.4"/>',
+        '<ellipse cx="52" cy="53" rx="15" ry="12" fill="#D8B48C"/>',
+        '<path d="M37 42 q4 3 8 0 M59 42 q4 3 8 0" fill="none" stroke="#5A3D22" stroke-width="2.8" stroke-linecap="round"/>',
+        '<ellipse cx="47" cy="49" rx="1.7" ry="2.2" fill="#6B4A2E"/><ellipse cx="57" cy="49" rx="1.7" ry="2.2" fill="#6B4A2E"/>',
+        '<path d="M47 57 q5 4 10 0" fill="none" stroke="#6B4A2E" stroke-width="2.2" stroke-linecap="round"/>',
+        '<circle cx="52" cy="19" r="11" fill="#FF9F1C" stroke="#E07B00" stroke-width="2.2"/>',
+        '<path d="M52 9 q6 -9 14 -5 q-4 7 -14 5 z" fill="#4FA65B" stroke="#37854A" stroke-width="1.4"/>',
+      '</g></svg>'
+    ].join(''),
+    pet_quokka: [
+      '<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false"><g>',
+        '<ellipse cx="50" cy="79" rx="24" ry="20" fill="#D9A26B" stroke="#B37E4C" stroke-width="2.4"/>',
+        '<ellipse cx="50" cy="85" rx="14" ry="12" fill="#F5D9B8"/>',
+        '<circle cx="30" cy="28" r="8.5" fill="#C28A57" stroke="#B37E4C" stroke-width="2.2"/><circle cx="30" cy="28" r="4.6" fill="#F7C9C0"/>',
+        '<circle cx="70" cy="28" r="8.5" fill="#C28A57" stroke="#B37E4C" stroke-width="2.2"/><circle cx="70" cy="28" r="4.6" fill="#F7C9C0"/>',
+        '<circle cx="50" cy="46" r="23" fill="#D9A26B" stroke="#B37E4C" stroke-width="2.4"/>',
+        '<ellipse cx="50" cy="56" rx="15" ry="10" fill="#F3D3AE"/>',
+        '<circle cx="40" cy="42" r="3.8" fill="#3B2C1E"/><circle cx="38.8" cy="40.8" r="1.3" fill="#FFFFFF"/>',
+        '<circle cx="60" cy="42" r="3.8" fill="#3B2C1E"/><circle cx="58.8" cy="40.8" r="1.3" fill="#FFFFFF"/>',
+        '<path d="M46 46 h8 q0 4 -4 5.6 q-4 -1.6 -4 -5.6 z" fill="#5A3D22"/>',
+        '<path d="M39 53 Q50 64 61 53 Q50 56 39 53 Z" fill="#FF9AA8" stroke="#5A3D22" stroke-width="2.2" stroke-linejoin="round"/>',
+      '</g></svg>'
+    ].join(''),
+    pet_unicorn: [
+      '<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false"><g>',
+        '<path d="M30 68 Q10 72 10 92" fill="none" stroke="#FF8FA3" stroke-width="6" stroke-linecap="round"/>',
+        '<path d="M32 70 Q16 78 18 94" fill="none" stroke="#FFC078" stroke-width="5" stroke-linecap="round"/>',
+        '<path d="M34 72 Q24 82 26 95" fill="none" stroke="#FFE066" stroke-width="5" stroke-linecap="round"/>',
+        '<path d="M36 74 Q32 86 34 96" fill="none" stroke="#8CE99A" stroke-width="5" stroke-linecap="round"/>',
+        '<ellipse cx="52" cy="74" rx="24" ry="17" fill="#FFFFFF" stroke="#C9B8F0" stroke-width="2.4"/>',
+        '<circle cx="27" cy="44" r="7" fill="#FF8FA3"/><circle cx="24" cy="56" r="7" fill="#FFC078"/><circle cx="27" cy="68" r="7" fill="#FFE066"/>',
+        '<path d="M36 30 L32 16 L44 24 Z" fill="#FFFFFF" stroke="#C9B8F0" stroke-width="2.2" stroke-linejoin="round"/>',
+        '<path d="M64 30 L68 16 L56 24 Z" fill="#FFFFFF" stroke="#C9B8F0" stroke-width="2.2" stroke-linejoin="round"/>',
+        '<path d="M50 2 L58 26 L42 26 Z" fill="#FFD43B" stroke="#E0A800" stroke-width="2.2" stroke-linejoin="round"/>',
+        '<circle cx="50" cy="46" r="20" fill="#FFFFFF" stroke="#C9B8F0" stroke-width="2.4"/>',
+        '<circle cx="38" cy="30" r="6.5" fill="#B197FC"/><circle cx="50" cy="27" r="5.5" fill="#FF8FA3"/>',
+        '<circle cx="42" cy="46" r="3.4" fill="#3D3560"/><circle cx="58" cy="46" r="3.4" fill="#3D3560"/>',
+        '<path d="M45 54 q5 5 10 0" fill="none" stroke="#3D3560" stroke-width="2.6" stroke-linecap="round"/>',
+      '</g></svg>'
+    ].join('')
+  };
+
+  function petIcon(petId, sizeClass) {
+    if (petId && PET_MINI[petId]) return PET_MINI[petId];
+    return '<span class="paw" aria-hidden="true">🐾</span>';
+  }
+
+  /* =========================================================
+     5. 그리기
+     ========================================================= */
+  function curTab() {
+    for (var i = 0; i < TABS.length; i++) if (TABS[i].id === state.tab) return TABS[i];
+    return TABS[0];
+  }
+
+  function buildRows() {
+    var tab = curTab();
+    return loadStudents().map(function (name) {
+      var m = metricsOf(name);
+      return { name: name, m: m, value: tab.val(m), sub: tab.sub(m) };
+    }).sort(function (a, b) {
+      if (b.value !== a.value) return b.value - a.value;
+      return a.name.localeCompare(b.name, 'ko');
+    });
+  }
+
+  function renderTabs() {
+    var el = $('tabs');
+    el.innerHTML = '';
+    TABS.forEach(function (t) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tab';
+      b.id = 'tab-' + t.id;
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', t.id === state.tab ? 'true' : 'false');
+      b.setAttribute('aria-controls', 'podium');
+      b.setAttribute('data-tab', t.id);
+      b.innerHTML = '<span class="t-ico" aria-hidden="true">' + t.ico + '</span>' + esc(t.label);
+      b.addEventListener('click', function () { setTab(t.id); });
+      el.appendChild(b);
+    });
+  }
+
+  function renderBoard() {
+    var tab = curTab();
+    var rows = buildRows();
+
+    $('boardNote').textContent = tab.note;
+    $('listNote').textContent = '시상대 아래 친구들의 순위예요.';
+    $('listTitle').textContent = '📋 4등부터 이어서';
+    document.body.setAttribute('data-tab', tab.id);
+
+    /* ---- 시상대: 2등(왼쪽) · 1등(가운데) · 3등(오른쪽) ---- */
+    var podHtml = '';
+    [1, 0, 2].forEach(function (idx) {
+      var place = idx + 1;
+      var cls = place === 1 ? 'first' : (place === 2 ? 'second' : 'third');
+      var medal = place === 1 ? '🥇' : (place === 2 ? '🥈' : '🥉');
+      var r = rows[idx];
+      if (!r) {
+        podHtml += '<div class="pod empty ' + cls + '" data-rank="' + place + '">' +
+          '<div class="crown" aria-hidden="true">' + (place === 1 ? '👑' : '') + '</div>' +
+          '<div class="avatar" aria-hidden="true"><span class="paw">🐾</span></div>' +
+          '<div class="name"><span class="nm-t">친구 기다리는 중</span></div>' +
+          '<div class="score">—</div>' +
+          '<div class="sub">&nbsp;</div>' +
+          '<div class="block" role="img" aria-label="' + place + '위"><span aria-hidden="true">' + medal + '</span></div>' +
+          '</div>';
+        return;
+      }
+      var isMe = (r.name === ME);
+      podHtml += '<div class="pod ' + cls + (isMe ? ' me' : '') + '" data-rank="' + place + '" data-student="' + esc(r.name) + '"' + (isMe ? ' data-me="1"' : '') + '>' +
+        '<div class="crown" aria-hidden="true">' + (place === 1 ? '👑' : '') + '</div>' +
+        '<div class="avatar" aria-hidden="true">' + petIcon(r.m.pet) + '</div>' +
+        '<div class="name"><span class="nm-t">' + esc(r.name) + '</span>' + (isMe ? '<span class="me-badge">나</span>' : '') + '</div>' +
+        '<div class="score">' + r.value + esc(tab.unit) + '</div>' +
+        '<div class="sub">' + esc(r.sub) + '</div>' +
+        '<div class="block" role="img" aria-label="' + place + '위"><span aria-hidden="true">' + medal + '</span></div>' +
+        '</div>';
+    });
+    $('podium').innerHTML = podHtml;
+
+    /* ---- 4등부터 ---- */
+    var rest = rows.slice(3);
+    var listEl = $('rankList');
+    if (!rest.length) {
+      listEl.innerHTML = '<p class="list-empty">친구가 4명 넘게 모이면 여기에 4등부터 이어서 보여요!</p>';
+    } else {
+      var html = '';
+      rest.forEach(function (r, i) {
+        var place = i + 4;
+        var isMe = (r.name === ME);
+        html += '<div class="rank-row' + (isMe ? ' me' : '') + '" data-rank="' + place + '" data-student="' + esc(r.name) + '"' + (isMe ? ' data-me="1"' : '') + '>' +
+          '<span class="no">' + place + '</span>' +
+          '<span class="mini" aria-hidden="true">' + petIcon(r.m.pet) + '</span>' +
+          '<span class="who"><b><span class="nm-t">' + esc(r.name) + '</span>' + (isMe ? '<span class="me-badge">나</span>' : '') + '</b><small>' + esc(r.sub) + '</small></span>' +
+          '<span class="val">' + r.value + esc(tab.unit) + '</span>' +
+          '</div>';
+      });
+      listEl.innerHTML = html;
+    }
+
+    $('boardTitle').textContent = tab.ico + ' ' + tab.label + ' 시상대';
+  }
+
+  function setTab(id) {
+    if (!TABS.some(function (t) { return t.id === id; })) return;
+    if (state.tab === id) return;
+    state.tab = id;
+    renderTabs();
+    renderBoard();
+  }
+
+  /* =========================================================
+     6. 시작
+     ========================================================= */
+  try { window.GS.bind(document); } catch (e) {}
+
+  $('roomLink').setAttribute('href', '../room/index.html?student=' + encodeURIComponent(ME));
+
+  renderTabs();
+  renderBoard();
+
+  window.addEventListener('pageshow', function () { renderTabs(); renderBoard(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { renderTabs(); renderBoard(); } });
+  window.addEventListener('storage', function (e) {
+    if (e && e.key && (e.key.indexOf('room_') === 0 || e.key.indexOf('gs_') === 0 || /_coins$/.test(e.key) || /_best/.test(e.key) || /_clears/.test(e.key) || /_stars_/.test(e.key))) {
+      renderBoard();
+    }
+  });
+
+  window.__ranking = {
+    get me() { return ME; },
+    get tab() { return state.tab; },
+    setTab: setTab,
+    buildRows: buildRows,
+    students: loadStudents
+  };
+})();
+</script>
+</body>
+</html>
