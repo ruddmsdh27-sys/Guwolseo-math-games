@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#1E3A8A">
+<title>구월서 수학게임 · 게임센터</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-96.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="구월서 수학게임">
+<style>
+:root{
+  --navy:#1E3A8A;
+  --navy-2:#16235C;
+  --blue:#3F7BF6;
+  --sky:#A9DEF5;
+  --mat-dot:rgba(255,255,255,.55);
+  --paper:#FFFDF6;
+  --ink:#223055;
+  --ink-2:#566688;
+  --line:#CDE4F0;
+  --chip:#EAF2FB;
+  --gold:#FFD43B;
+  --gold-ink:#6B4B00;
+  --coral:#FF8C6B;
+  --mint:#2FD0AA;
+  --purple:#6842D9;
+  --purple-edge:#4827A8;
+  --shadow:0 5px 0 #C9D8EC, 0 10px 18px rgba(24,66,104,.16);
+}
+*{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+[hidden]{ display:none !important; }
+html,body{ margin:0; padding:0; }
+html{ background:#A9DEF5; }
+body{
+  min-height:100dvh;
+  font-family:'Pretendard', system-ui, -apple-system, 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  color:var(--ink); font-size:15px; line-height:1.4;
+  background-color:var(--sky);
+  background-image:radial-gradient(circle, var(--mat-dot) 3px, transparent 3.6px), linear-gradient(180deg, rgba(255,255,255,.42), rgba(255,255,255,0) 320px);
+  background-size:26px 26px, 100% 100%;
+  overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+button{ font:inherit; color:inherit; border:0; background:none; padding:0; cursor:pointer; touch-action:manipulation; }
+a{ color:inherit; }
+#app{ width:100%; max-width:620px; margin:0 auto; position:relative; min-width:0; }
+
+/* ---------- 히어로 ---------- */
+.hero{
+  position:relative; overflow:hidden;
+  padding:calc(18px + env(safe-area-inset-top)) 18px 20px;
+  background:linear-gradient(160deg, #16235C 0%, #1E3A8A 46%, #3F7BF6 100%);
+  color:#fff; border-radius:0 0 30px 30px;
+  box-shadow:0 6px 0 rgba(16,30,80,.22), 0 14px 26px rgba(24,66,104,.22);
+}
+.hero::before{
+  content:""; position:absolute; inset:0;
+  background:
+    radial-gradient(circle at 86% 12%, rgba(255,255,255,.22), rgba(255,255,255,0) 42%),
+    radial-gradient(circle, rgba(255,255,255,.10) 2.2px, transparent 2.8px);
+  background-size:auto, 24px 24px;
+  pointer-events:none;
+}
+.hero-top{ position:relative; display:flex; align-items:center; gap:13px; }
+.hero-logo{
+  width:74px; height:74px; flex:0 0 auto; border-radius:20px;
+  border:3px solid rgba(255,255,255,.85);
+  box-shadow:0 5px 0 rgba(8,18,60,.35), 0 8px 18px rgba(0,0,0,.25);
+  background:#2E62EA;
+}
+.hero-kicker{ margin:0 0 2px; font-size:12.5px; font-weight:800; letter-spacing:.02em; color:#BFD8FF; }
+.hero h1{ margin:0; font-family:'Jua','Pretendard',system-ui,sans-serif; font-weight:800; font-size:clamp(25px, 7.4vw, 32px); line-height:1.12; letter-spacing:-.01em; text-shadow:0 2px 0 rgba(6,16,56,.35); }
+.hero-sub{ margin:5px 0 0; font-size:13px; font-weight:700; color:#DCE9FF; }
+.hero-badges{ position:relative; display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+.badge{
+  display:inline-flex; align-items:center; gap:4px; min-height:26px; padding:0 10px;
+  border-radius:999px; background:rgba(255,255,255,.16); color:#EAF3FF;
+  font-size:11.5px; font-weight:800; border:1px solid rgba(255,255,255,.22);
+}
+.badge.ok{ background:rgba(47,208,170,.24); color:#D9FFF5; border-color:rgba(110,240,205,.5); }
+.badge.standalone{ background:rgba(255,212,59,.24); color:#FFF3C0; border-color:rgba(255,212,59,.55); }
+
+main{ padding:16px 12px calc(28px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:14px; }
+
+/* ---------- 공용 패널 ---------- */
+.panel{
+  background:var(--paper); border-radius:24px; padding:15px 14px 14px;
+  border:2px solid var(--paper); box-shadow:var(--shadow);
+}
+.panel-head{ display:flex; flex-direction:column; gap:3px; margin-bottom:10px; }
+.panel-head h2{
+  margin:0; font-family:'Jua','Pretendard',system-ui,sans-serif; font-weight:800;
+  font-size:20px; line-height:1.2; color:var(--ink); display:flex; align-items:center; gap:6px;
+}
+.panel-note{ margin:0; font-size:12px; font-weight:700; color:var(--ink-2); }
+
+/* ---------- 학생 고르기 ---------- */
+.stu-chips{ display:flex; flex-wrap:wrap; gap:8px; }
+.stu-chip{
+  display:inline-flex; align-items:center; gap:5px; min-height:46px; padding:0 16px;
+  border-radius:999px; border:2.5px solid var(--line); background:var(--chip);
+  color:var(--ink); font-size:16px; font-weight:800;
+  transition:transform .06s, box-shadow .06s;
+  box-shadow:0 3px 0 var(--line);
+}
+.stu-chip:active{ transform:translateY(2px); box-shadow:none; }
+.stu-chip.current{
+  border-color:var(--purple-edge); background:var(--purple); color:#fff;
+  box-shadow:0 3px 0 var(--purple-edge);
+}
+.stu-chip .sc-ico{ font-size:17px; line-height:1; }
+.stu-add{ display:flex; gap:8px; margin-top:11px; }
+.stu-add input{
+  flex:1 1 auto; min-width:0; height:48px; border-radius:14px; border:2.5px solid var(--line);
+  background:#F4F8FD; color:var(--ink); font:inherit; font-size:16px; font-weight:700; padding:0 13px; outline:none;
+}
+.stu-add input::placeholder{ color:#8B9AB8; font-weight:700; }
+.stu-add input:focus{ border-color:var(--purple); background:#fff; }
+.stu-add button{
+  flex:0 0 auto; min-height:48px; padding:0 18px; border-radius:14px;
+  background:var(--navy); color:#fff; font-family:'Jua','Pretendard',system-ui,sans-serif;
+  font-weight:800; font-size:16px; box-shadow:0 4px 0 #101B4C;
+}
+.stu-add button:active{ transform:translateY(2px); box-shadow:none; }
+
+/* ---------- 게임 카드 ---------- */
+.games{ display:flex; flex-direction:column; gap:12px; }
+.games-title{ margin:2px 4px -2px; font-family:'Jua','Pretendard',system-ui,sans-serif; font-weight:800; font-size:16px; color:#17406E; letter-spacing:.01em; }
+.game-card{
+  display:flex; align-items:stretch; gap:12px; padding:13px;
+  background:var(--paper); border-radius:24px; text-decoration:none;
+  border:2px solid var(--paper); box-shadow:var(--shadow);
+  transition:transform .07s, box-shadow .07s;
+}
+.game-card:active{ transform:translateY(3px); box-shadow:0 2px 0 #C9D8EC; }
+.gc-art{
+  flex:0 0 94px; width:94px; min-height:128px; border-radius:19px;
+  display:flex; align-items:center; justify-content:center;
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.65), inset 0 -5px 0 rgba(0,0,0,.10);
+  overflow:hidden; position:relative;
+}
+.game-card.gugudan .gc-art{ background:linear-gradient(165deg, #9EDFFF 0%, #FFF1B8 58%, #FFC27A 100%); }
+.game-card.racing .gc-art{ background:linear-gradient(165deg, #A9DEF5 0%, #6FB6FF 55%, #3F7BF6 100%); }
+.gc-emoji{ font-size:44px; line-height:1; filter:drop-shadow(0 4px 0 rgba(0,0,0,.14)); }
+.gc-body{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:3px; }
+.gc-tag{
+  margin:0; display:inline-flex; align-items:center; min-height:21px; padding:0 8px;
+  border-radius:999px; font-size:10.5px; font-weight:800; letter-spacing:.01em;
+}
+.gugudan .gc-tag{ background:#FFF0C4; color:#7A5200; }
+.racing .gc-tag{ background:#DFF0FF; color:#1B4E99; }
+.gc-body h2{
+  margin:1px 0 0; font-family:'Jua','Pretendard',system-ui,sans-serif; font-weight:800;
+  font-size:clamp(19px, 5.2vw, 22px); line-height:1.16; color:var(--ink);
+}
+.gc-desc{ margin:0; font-size:12px; font-weight:700; color:var(--ink-2); line-height:1.4; }
+.gc-stats{
+  display:flex; flex-wrap:wrap; gap:4px 9px; margin-top:2px;
+  font-size:12px; font-weight:800; color:#4A5B80; min-height:17px;
+}
+.gc-stats b{ font-family:'Jua','Pretendard',system-ui,sans-serif; font-weight:800; color:var(--ink); font-size:13.5px; }
+.gc-stats.empty{ color:#8B9AB8; font-weight:700; }
+.gc-go{
+  margin-top:auto; display:inline-flex; align-items:center; justify-content:center;
+  min-height:38px; padding:0 15px; border-radius:999px;
+  font-family:'Jua','Pretendard',system-ui,sans-serif; font-weight:800; font-size:15px;
+  color:#fff;
+}
+.gugudan .gc-go{ background:#F0742B; box-shadow:0 4px 0 #B84E12; }
+.racing .gc-go{ background:var(--purple); box-shadow:0 4px 0 var(--purple-edge); }
+
+/* ---------- 설치 ---------- */
+.install-btn{
+  width:100%; min-height:54px; border-radius:18px; display:flex; align-items:center; justify-content:center; gap:7px;
+  background:linear-gradient(180deg, #4C86FF, #2F62E8); color:#fff;
+  font-family:'Jua','Pretendard',system-ui,sans-serif; font-weight:800; font-size:18px;
+  box-shadow:0 5px 0 #1E3E9C; padding:0 12px;
+}
+.install-btn:active{ transform:translateY(3px); box-shadow:0 2px 0 #1E3E9C; }
+.guide-btn{
+  width:100%; min-height:44px; margin-top:9px; border-radius:14px;
+  background:var(--chip); color:var(--ink); font-weight:800; font-size:14px; box-shadow:0 3px 0 var(--line);
+}
+.guide-btn:active{ transform:translateY(2px); box-shadow:none; }
+.install-msg{ margin:9px 2px 0; font-size:12.5px; font-weight:800; color:#0A7B64; text-align:center; line-height:1.45; }
+.foot{ margin:2px 0 0; text-align:center; font-size:11.5px; font-weight:700; color:#3D6183; }
+
+/* ---------- 설치 안내 시트 ---------- */
+.sheet-wrap{ position:fixed; inset:0; z-index:120; display:flex; align-items:flex-end; justify-content:center; }
+.sheet-backdrop{ position:absolute; inset:0; background:rgba(12,24,52,.55); animation:fadeIn .18s ease-out; }
+@keyframes fadeIn{ from{opacity:0} to{opacity:1} }
+.sheet{
+  position:relative; width:100%; max-width:600px; background:var(--paper);
+  border-radius:26px 26px 0 0; padding:10px 18px calc(18px + env(safe-area-inset-bottom));
+  box-shadow:0 -8px 30px rgba(8,20,50,.32); animation:sheetUp .24s cubic-bezier(.2,1.1,.4,1);
+  display:flex; flex-direction:column; gap:10px;
+}
+@keyframes sheetUp{ from{transform:translateY(40px);opacity:.6} to{transform:none;opacity:1} }
+.sheet-grab{ width:44px; height:5px; border-radius:999px; background:#C9D8EC; margin:0 auto 4px; }
+.sheet h2{ margin:0; font-family:'Jua','Pretendard',system-ui,sans-serif; font-weight:800; font-size:21px; color:var(--ink); }
+.guide-list{ margin:0; padding:0 0 0 20px; display:flex; flex-direction:column; gap:8px; font-size:13.5px; font-weight:700; color:var(--ink); line-height:1.5; }
+.guide-list b{ color:#17406E; }
+.sheet-note{ margin:0; font-size:12px; font-weight:700; color:var(--ink-2); line-height:1.5; }
+.sheet-close{
+  min-height:50px; border-radius:16px; background:var(--navy); color:#fff;
+  font-family:'Jua','Pretendard',system-ui,sans-serif; font-weight:800; font-size:17px; box-shadow:0 4px 0 #101B4C;
+}
+.sheet-close:active{ transform:translateY(2px); box-shadow:none; }
+
+/* ---------- 토스트 ---------- */
+#toast{
+  position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom, 0px) + 28px); transform:translate(-50%,8px);
+  background:#1D2A4C; color:#fff; padding:9px 16px; border-radius:999px; font-size:13.5px; font-weight:800; line-height:1.3;
+  max-width:88vw; text-align:center; opacity:0; pointer-events:none; transition:opacity .18s ease, transform .18s ease; z-index:200;
+  box-shadow:0 6px 16px rgba(8,20,50,.3);
+}
+#toast.show{ opacity:1; transform:translate(-50%,0); }
+
+@media (min-width:640px){
+  main{ padding-left:20px; padding-right:20px; }
+  .hero{ padding-left:26px; padding-right:26px; }
+  .game-card{ gap:16px; padding:15px; }
+  .gc-art{ flex-basis:112px; width:112px; }
+  .gc-emoji{ font-size:52px; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="hero">
+    <div class="hero-top">
+      <img class="hero-logo" src="icons/icon-192.png" alt="" width="74" height="74">
+      <div class="hero-text">
+        <p class="hero-kicker">구월서 공부방 · 게임센터</p>
+        <h1>구월서 수학게임</h1>
+        <p class="hero-sub">계단을 오르고, 블록 카트를 달려요!</p>
+      </div>
+    </div>
+    <div class="hero-badges">
+      <span class="badge" id="swBadge">오프라인 준비 중…</span>
+      <span class="badge standalone" id="standaloneBadge" hidden>📲 앱으로 실행 중</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- 1. 학생 고르기 -->
+    <section class="panel" aria-labelledby="studentTitle">
+      <div class="panel-head">
+        <h2 id="studentTitle"><span aria-hidden="true">🧒</span> 누가 노나요?</h2>
+        <p class="panel-note">이름마다 코인·최고 기록·캐릭터가 따로 저장돼요.</p>
+      </div>
+      <div class="stu-chips" id="stuChips" role="group" aria-label="학생 고르기"></div>
+      <form class="stu-add" id="stuForm" autocomplete="off">
+        <input id="stuInput" type="text" maxlength="10" placeholder="새 친구 이름 (예: 박민준)" aria-label="새 학생 이름">
+        <button type="submit">추가</button>
+      </form>
+    </section>
+
+    <!-- 2. 게임 고르기 -->
+    <h2 class="games-title">🎮 어떤 게임을 할까요?</h2>
+    <section class="games" aria-label="게임 고르기">
+      <a class="game-card gugudan" id="linkGugudan" href="gugudan/index.html">
+        <div class="gc-art" aria-hidden="true"><span class="gc-emoji">🪜</span></div>
+        <div class="gc-body">
+          <p class="gc-tag">구구단 · 1학년~</p>
+          <h2>무한의 구구단 계단</h2>
+          <p class="gc-desc">왼쪽·오른쪽 계단을 골라 무한히 올라가요!</p>
+          <div class="gc-stats empty" id="statsGugudan">아직 기록이 없어요</div>
+          <span class="gc-go">놀러 가기 ▶</span>
+        </div>
+      </a>
+      <a class="game-card racing" id="linkRacing" href="racing/index.html">
+        <div class="gc-art" aria-hidden="true"><span class="gc-emoji">🏎️</span></div>
+        <div class="gc-body">
+          <p class="gc-tag">수학 · 3학년~</p>
+          <h2>블록 레이싱</h2>
+          <p class="gc-desc">문제를 풀고 3차선 게이트를 지나 1등으로!</p>
+          <div class="gc-stats empty" id="statsRacing">아직 기록이 없어요</div>
+          <span class="gc-go">놀러 가기 ▶</span>
+        </div>
+      </a>
+    </section>
+
+    <!-- 3. 홈 화면 설치 -->
+    <section class="panel" aria-labelledby="installTitle">
+      <div class="panel-head">
+        <h2 id="installTitle"><span aria-hidden="true">📲</span> 바탕화면에 앱처럼 설치</h2>
+        <p class="panel-note">한 번 설치하면 인터넷 없이도 열려요.</p>
+      </div>
+      <button class="install-btn" id="installBtn" type="button">📲 바탕화면에 앱 설치</button>
+      <button class="guide-btn" id="guideBtn" type="button">설치 방법 보기</button>
+      <p class="install-msg" id="installMsg" hidden></p>
+    </section>
+
+    <p class="foot">기록은 이 기기에만 저장돼요 · 개인정보 없음 · 무료</p>
+  </main>
+</div>
+
+<!-- 설치 안내 시트 -->
+<div class="sheet-wrap" id="guideSheet" hidden>
+  <div class="sheet-backdrop" data-close-sheet></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <h2 id="guideTitle">바탕화면에 앱 설치하는 법</h2>
+    <ol class="guide-list">
+      <li><b>안드로이드 크롬</b> — 주소창 오른쪽 <b>⋮</b> → <b>앱 설치</b>(또는 홈 화면에 추가)</li>
+      <li><b>삼성 인터넷</b> — 아래 <b>≡</b> → <b>홈 화면에 추가</b></li>
+      <li><b>아이폰 사파리</b> — 아래 <b>공유</b> 아이콘 → <b>홈 화면에 추가</b></li>
+    </ol>
+    <p class="sheet-note">위 설치 버튼이 안 보이면 브라우저 메뉴에서 찾아 주세요. 설치는 지금 보는 이 기기에서만 돼요.</p>
+    <button class="sheet-close" type="button" data-close-sheet>확인!</button>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="student.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function readNum(key) {
+    try {
+      var v = window.localStorage.getItem(key);
+      if (v === null || v === '') return 0;
+      var n = parseInt(v, 10);
+      return isNaN(n) || n < 0 ? 0 : n;
+    } catch (e) { return 0; }
+  }
+
+  var current = window.GS.resolveStudent();
+
+  function toast(msg) {
+    var el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { el.classList.remove('show'); }, 1900);
+  }
+
+  /* ---------- 학생 ---------- */
+  function renderStudentChips() {
+    var box = $('stuChips');
+    box.innerHTML = '';
+    window.GS.getStudents().forEach(function (name) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'stu-chip' + (name === current ? ' current' : '');
+      b.setAttribute('data-student', name);
+      b.setAttribute('aria-pressed', name === current ? 'true' : 'false');
+      b.innerHTML = '<span class="sc-ico" aria-hidden="true">' + (name === '게스트' ? '👦' : '🧒') + '</span>' + esc(name);
+      b.addEventListener('click', function () { selectStudent(name); });
+      box.appendChild(b);
+    });
+  }
+
+  function selectStudent(name) {
+    current = window.GS.setCurrent(name);
+    renderStudentChips();
+    refreshAll();
+  }
+
+  /* ---------- 링크와 학생별 기록 ---------- */
+  function renderGugudanStats() {
+    var el = $('statsGugudan');
+    var prefix = 'gugudan_' + current + '_';
+    var coins = readNum(prefix + 'coins');
+    var best = readNum(prefix + 'best_all');
+    if (coins === 0 && best === 0) {
+      el.className = 'gc-stats empty';
+      el.textContent = '아직 기록이 없어요 · 첫 계단에 도전!';
+      return;
+    }
+    el.className = 'gc-stats';
+    el.innerHTML = '<span>🪙 <b>' + coins + '</b></span><span>👑 최고 <b>' + best + '</b>계단</span>';
+  }
+
+  function renderRacingStats() {
+    var el = $('statsRacing');
+    var prefix = 'yorisu_' + current + '_';
+    var coins = readNum(prefix + 'coins');
+    var clears = readNum(prefix + 'clears');
+    var stars = 0;
+    for (var i = 1; i <= 12; i++) stars += readNum(prefix + 'stars_' + i);
+    if (coins === 0 && clears === 0) {
+      el.className = 'gc-stats empty';
+      el.textContent = '아직 기록이 없어요 · 첫 스테이지에 도전!';
+      return;
+    }
+    el.className = 'gc-stats';
+    el.innerHTML = '<span>🪙 <b>' + coins + '</b></span><span>🏁 완주 <b>' + clears + '</b>판</span><span>⭐ <b>' + stars + '</b></span>';
+  }
+
+  function refreshAll() {
+    var q = encodeURIComponent(current);
+    $('linkGugudan').href = 'gugudan/index.html?student=' + q;
+    $('linkRacing').href = 'racing/index.html?student=' + q;
+    renderGugudanStats();
+    renderRacingStats();
+  }
+
+  $('stuForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var input = $('stuInput');
+    var clean = window.GS.sanitize(input.value);
+    if (!clean) {
+      input.focus();
+      input.style.borderColor = '#D6336C';
+      setTimeout(function () { input.style.borderColor = ''; }, 900);
+      return;
+    }
+    window.GS.addStudent(clean);
+    input.value = '';
+    selectStudent(clean);
+    toast(clean + ' 친구로 바뀌었어요!');
+  });
+
+  /* ---------- 설치 (PWA) ---------- */
+  var deferredPrompt = null;
+  var installBtn = $('installBtn');
+  var installMsg = $('installMsg');
+  var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+
+  function showInstallMsg(msg) {
+    installMsg.textContent = msg;
+    installMsg.hidden = false;
+  }
+
+  if (standalone) $('standaloneBadge').hidden = false;
+
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferredPrompt = e;
+    installBtn.classList.add('ready');
+  });
+
+  window.addEventListener('appinstalled', function () {
+    deferredPrompt = null;
+    installBtn.hidden = true;
+    $('standaloneBadge').hidden = false;
+    showInstallMsg('설치 완료! 바탕화면의 ‘구월서 수학게임’ 아이콘으로 열어 주세요.');
+  });
+
+  function openSheet() { $('guideSheet').hidden = false; }
+  function closeSheet() { $('guideSheet').hidden = true; }
+
+  installBtn.addEventListener('click', function () {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.then(function (choice) {
+        if (choice && choice.outcome === 'accepted') {
+          showInstallMsg('설치를 시작했어요. 잠시 뒤 바탕화면에서 ‘구월서 수학게임’을 확인해 주세요.');
+        }
+        deferredPrompt = null;
+      }, function () { deferredPrompt = null; });
+    } else {
+      openSheet();
+    }
+  });
+  $('guideBtn').addEventListener('click', openSheet);
+  Array.prototype.forEach.call(document.querySelectorAll('[data-close-sheet]'), function (el) {
+    el.addEventListener('click', closeSheet);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !$('guideSheet').hidden) closeSheet();
+  });
+
+  /* ---------- 서비스 워커 ---------- */
+  function setSwBadge(text, ok) {
+    var el = $('swBadge');
+    el.textContent = text;
+    el.classList.toggle('ok', !!ok);
+  }
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').then(function () {
+        return navigator.serviceWorker.ready;
+      }).then(function () {
+        setSwBadge('✓ 오프라인 저장 준비 완료', true);
+      }).catch(function () {
+        setSwBadge('오프라인 저장은 HTTPS로 배포한 뒤 켜져요', false);
+      });
+    });
+  } else if (location.protocol === 'file:') {
+    setSwBadge('파일로 열어서 설치·오프라인 기능이 꺼져 있어요', false);
+  }
+
+  /* ---------- 시작 ---------- */
+  renderStudentChips();
+  refreshAll();
+
+  window.addEventListener('pageshow', function () { refreshAll(); });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) refreshAll();
+  });
+
+  window.__portal = {
+    get current() { return current; },
+    selectStudent: selectStudent,
+    get deferredPrompt() { return deferredPrompt; }
+  };
+})();
+</script>
+</body>
+</html>
