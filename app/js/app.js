@@ -216,9 +216,15 @@
   var GAMES = {
     gugudan: { key: 'gugudan', short: '무한의 구구단 계단', fallbackTitle: '구월서 무한의 구구단 계단', src: 'gugudan/index.html', icon: '🪜', cls: 'gc-gugudan', icoCls: 'gugudan' },
     racing: { key: 'racing', short: '블록 레이싱', fallbackTitle: '구월서 블록 레이싱', src: 'racing/index.html', icon: '🏎️', cls: 'gc-racing', icoCls: 'racing' },
-    addsub: { key: 'addsub', short: '팡팡 덧셈·뺄셈', fallbackTitle: '구월서 팡팡 덧셈·뺄셈', src: 'addsub/index.html', icon: '🎈', cls: 'gc-addsub', icoCls: 'addsub' }
+    addsub: { key: 'addsub', short: '팡팡 덧셈·뺄셈', fallbackTitle: '구월서 팡팡 덧셈·뺄셈', src: 'addsub/index.html', icon: '🎈', cls: 'gc-addsub', icoCls: 'addsub' },
+    /* 아래 5종은 루트(v11)에 이미 배포된 게임·방·랭킹을 같은 출처 상대 경로로 연다. */
+    division: { key: 'division', short: '나눗셈 성 구출 대작전', fallbackTitle: '구월서 나눗셈 성 구출 대작전', src: '../division/index.html', icon: '⚔️', cls: 'gc-division', icoCls: 'division', external: true },
+    multiply: { key: 'multiply', short: '로얄 곱셈 왕국', fallbackTitle: '구월서 로얄 곱셈 왕국', src: '../multiply/index.html', icon: '👑', cls: 'gc-multiply', icoCls: 'multiply', external: true },
+    geometry: { key: 'geometry', short: '입체도형 챌린지', fallbackTitle: '구월서 입체도형 챌린지', src: '../geometry/index.html', icon: '🧊', cls: 'gc-geometry', icoCls: 'geometry', external: true },
+    room: { key: 'room', short: '내 방 꾸미기', fallbackTitle: '내 방 꾸미기', src: '../room/index.html', icon: '🏠', cls: 'gc-room', icoCls: 'room', external: true },
+    ranking: { key: 'ranking', short: '실시간 전체 랭킹', fallbackTitle: '공부방 랭킹 보드', src: '../ranking/index.html', icon: '🏆', cls: 'gc-ranking', icoCls: 'ranking', external: true }
   };
-  var GAME_ORDER = ['gugudan', 'racing', 'addsub'];
+  var GAME_ORDER = ['addsub', 'gugudan', 'racing', 'division', 'multiply', 'geometry', 'room', 'ranking'];
   var ADDSUB_LEVELS = [
     { key: 'lv1', name: '10 이하', desc: '더하기·빼기 기초 (결과 0~10)' },
     { key: 'lv2', name: '20 이하', desc: '받아올림·내림 없는 1~2자리' },
@@ -1649,6 +1655,15 @@
         }).join('') + stat('코인', ab.coins)
       : '<span class="gc-stat dim">아직 기록이 없어요 · 60초 동안 팡팡 터뜨려 봐요!</span>';
 
+    function card(key, cls, ico, title, sub, stats) {
+      return '<div class="game-card ' + cls + '">' +
+        '<div class="gc-top"><div class="gc-ico" aria-hidden="true">' + ico + '</div>' +
+          '<div class="gc-head"><div class="gc-title">' + title + '</div><div class="gc-sub">' + sub + '</div></div></div>' +
+        (stats ? '<div class="gc-stats">' + stats + '</div>' : '') +
+        '<button type="button" class="btn btn-primary btn-block" data-act="play-game" data-game="' + key + '">놀러 가기 ▶</button>' +
+      '</div>';
+    }
+
     return '<div class="card navy">' +
         '<div class="player-hero">' +
           '<div class="avatar lg" style="background:rgba(255,255,255,.18);color:#FFC53D" aria-hidden="true">' + esc(initial) + '</div>' +
@@ -1661,26 +1676,38 @@
       '</div>' +
       '<div class="' + noteCls + '" id="cloudNote">' + noteHtml + '</div>' +
 
-      '<div class="game-card gc-gugudan">' +
-        '<div class="gc-top"><div class="gc-ico" aria-hidden="true">🪜</div>' +
-          '<div><div class="gc-title">무한의 구구단 계단</div><div class="gc-sub">계단을 오르며 2~9단 구구단을 풀어요</div></div></div>' +
-        '<div class="gc-stats">' + ggStats + '</div>' +
-        '<button type="button" class="btn btn-primary btn-block" data-act="play-game" data-game="gugudan">놀러 가기 ▶</button>' +
+      '<div class="quick-grid" aria-label="내 방과 실시간 전체 랭킹">' +
+        '<button type="button" class="quick-btn room" data-act="play-game" data-game="room">' +
+          '<span class="qb-ico" aria-hidden="true">🏠</span>' +
+          '<span class="qb-label">내 방 꾸미기</span>' +
+          '<span class="qb-sub">31종 아이템 · 매달 1일 새 아이템</span>' +
+        '</button>' +
+        '<button type="button" class="quick-btn rank" data-act="play-game" data-game="ranking">' +
+          '<span class="qb-ico" aria-hidden="true">🏆</span>' +
+          '<span class="qb-label">실시간 전체 랭킹</span>' +
+          '<span class="qb-sub">친구들과 코인·기록 순위</span>' +
+        '</button>' +
       '</div>' +
 
-      '<div class="game-card gc-racing">' +
-        '<div class="gc-top"><div class="gc-ico" aria-hidden="true">🏎️</div>' +
-          '<div><div class="gc-title">블록 레이싱</div><div class="gc-sub">수학 문제를 풀고 3차선 게이트를 통과해 1등!</div></div></div>' +
-        '<div class="gc-stats">' + rcStats + '</div>' +
-        '<button type="button" class="btn btn-primary btn-block" data-act="play-game" data-game="racing">놀러 가기 ▶</button>' +
-      '</div>' +
+      '<h2 class="games-title">🎮 어떤 게임을 할까요?</h2>' +
 
-      '<div class="game-card gc-addsub">' +
-        '<div class="gc-top"><div class="gc-ico" aria-hidden="true">🎈</div>' +
-          '<div><div class="gc-title">팡팡 덧셈·뺄셈</div><div class="gc-sub">1·2학년 더하기 빼기 · 60초 타임어택</div></div></div>' +
-        '<div class="gc-stats">' + abStats + '</div>' +
-        '<button type="button" class="btn btn-primary btn-block" data-act="play-game" data-game="addsub">놀러 가기 ▶</button>' +
-      '</div>' +
+      '<section class="grade-section g12" aria-labelledby="grade12Title">' +
+        '<h3 class="grade-title" id="grade12Title"><span class="grade-badge">1·2학년</span>계단과 풍선</h3>' +
+        card('addsub', 'gc-addsub', '🎈', '팡팡 덧셈·뺄셈', '1·2학년 더하기 빼기 · 60초 타임어택', abStats) +
+        card('gugudan', 'gc-gugudan', '🪜', '무한의 구구단 계단', '계단을 오르며 2~9단 구구단을 풀어요', ggStats) +
+      '</section>' +
+
+      '<section class="grade-section g34" aria-labelledby="grade34Title">' +
+        '<h3 class="grade-title" id="grade34Title"><span class="grade-badge">3·4학년</span>카트·성·왕국</h3>' +
+        card('racing', 'gc-racing', '🏎️', '블록 레이싱', '수학 문제를 풀고 3차선 게이트를 통과해 1등!', rcStats) +
+        card('division', 'gc-division', '⚔️', '나눗셈 성 구출 대작전', '걷기 모험 RPG · 몬스터와 5보스를 물리쳐요', '') +
+        card('multiply', 'gc-multiply', '👑', '로얄 곱셈 왕국', '곱셈 문제를 풀고 5구역 왕국을 되찾아요', '') +
+      '</section>' +
+
+      '<section class="grade-section g56" aria-labelledby="grade56Title">' +
+        '<h3 class="grade-title" id="grade56Title"><span class="grade-badge">5·6학년</span>입체도형 도전</h3>' +
+        card('geometry', 'gc-geometry', '🧊', '입체도형 챌린지', '전개도 · 도형 연산 · 혼합 마스터', '') +
+      '</section>' +
 
       '<p class="hint center">게임을 다 놀고 나면 위의 <b>← 나가기</b>를 누르면 게임센터로 돌아와요.</p>';
   }
@@ -1878,6 +1905,13 @@
     window.scrollTo(0, 0);
   }
 
+  function gameFrameUrl(g, session) {
+    var q = 'student=' + encodeURIComponent(session.gameName);
+    /* 루트의 5종은 자체 저장·실시간 랭킹(cloud.js)을 쓰므로 student 만 넘긴다. */
+    if (g.external) return g.src + '?' + q;
+    return g.src + '?' + q + '&gw_embed=1';
+  }
+
   function openGameOverlay(key) {
     var g = GAMES[key];
     var session = State.games.session;
@@ -1888,9 +1922,14 @@
     $('#gameOverlay').hidden = false;
     $('#gobTitle').textContent = g.short;
     $('#gameLoading').hidden = false;
-    updateOverlayStatus();
+    if (g.external) {
+      if (session.mode === 'code') setOverlayStatus('ok', '☁ 실시간 랭킹 저장');
+      else setOverlayStatus('', '게스트 · 기기에 저장');
+    } else {
+      updateOverlayStatus();
+    }
     var frame = $('#gameFrame');
-    frame.src = g.src + '?student=' + encodeURIComponent(session.gameName) + '&gw_embed=1';
+    frame.src = gameFrameUrl(g, session);
     document.body.style.overflow = 'hidden';
     try { history.pushState({ gwGame: key }, '', location.pathname + location.search + '#games/' + key); } catch (e) {}
   }
@@ -2095,6 +2134,16 @@
   function init() {
     initGamesState();
     renderModeChip();
+    /* 루트 게임 5종은 game-bridge 가 없어 ready 메시지를 보내지 않으므로
+       iframe 의 load 로도 로딩 가리개를 반드시 걷어 준다. */
+    $('#gameFrame').addEventListener('load', function () {
+      if (!State.games.activeGame) return;
+      var f = $('#gameFrame');
+      if (!f || !f.src || f.src === 'about:blank') return;
+      State.games.frameReady = true;
+      var loading = $('#gameLoading');
+      if (loading) loading.hidden = true;
+    });
     $('#main').addEventListener('click', handleMainClick);
     $('#main').addEventListener('change', handleMainChange);
     $('#main').addEventListener('input', handleMainInput);
