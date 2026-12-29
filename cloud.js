@@ -1,5 +1,5 @@
 /* =========================================================
-   구월서 수학게임 — 실시간 전체 랭킹 클라우드 동기화 (v9)
+   구월서 수학게임 — 실시간 전체 랭킹 클라우드 동기화 (v11)
    ---------------------------------------------------------
    · Supabase REST API만 사용한다(외부 SDK/CDN 없음, fetch만 사용).
    · 아래 SUPABASE_ANON_KEY 가 비어 있으면 enabled = false 로
@@ -18,7 +18,7 @@
 
   /* ===== Supabase 설정 ===== */
   var SUPABASE_URL = 'https://bfghwfekjwxfhlohowii.supabase.co';
-  var SUPABASE_ANON_KEY = '';
+  var SUPABASE_ANON_KEY = 'sb_publishable_MJxCRoWEFKdIZeHT5f9W_w_ZYknoNnc';
   /* ========================= */
 
   var TABLE = 'game_scores';
