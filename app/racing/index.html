@@ -503,6 +503,7 @@ svg{display:block;}
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="../student.js"></script>
+<script src="../js/v3-lib.js"></script>
 <script src="../js/game-bridge.js"></script>
 <script>
 (function(){
@@ -2223,6 +2224,8 @@ svg{display:block;}
 
     if (lane === correctLane){
       state.resolveKind = 'correct';
+      /* v3 — 오답 노트에 있던 같은 문제를 맞혔으면 '오답 졸업' 처리 */
+      if (window.GW3) GW3.removeWrongNote(STUDENT, 'racing:' + q.key);
       state.correctCount += 1;
       state.runCoins += 5;
       state.playerPosTarget += 1;
@@ -2236,6 +2239,7 @@ svg{display:block;}
       flashCoinPill();
     } else {
       state.resolveKind = lane < 0 ? 'timeout' : 'wrong';
+      recordWrongNote(q);
       state.hearts = Math.max(0, state.hearts - 1);
       state.playerPosTarget += 0.35;
       state.shake = 0.45;
@@ -2250,6 +2254,56 @@ svg{display:block;}
     advanceRivals(1.0);
     disableChoices();
     updateHUD();
+  }
+
+  // ---------- v3: 틀린 문제를 오답 노트(gw_wrong_notes_<학생>)에 기록 ----------
+  function choiceTextOf(c){
+    if (!c) return '';
+    if (c.type === 'frac') return c.n + '/' + c.d;
+    if (c.type === 'mixed') return c.w + ' ' + c.n + '/' + c.d;
+    return String(c.text == null ? '' : c.text);
+  }
+  function htmlNodeText(node){
+    if (!node) return '';
+    if (node.nodeType === 3) return node.nodeValue || '';
+    if (node.nodeType !== 1) return '';
+    var el = node;
+    if (el.classList && el.classList.contains('frac')){
+      var t = el.querySelector('.top'), b = el.querySelector('.bot');
+      return (t ? t.textContent : '') + '/' + (b ? b.textContent : '');
+    }
+    if (el.classList && el.classList.contains('mixed')){
+      var w = el.querySelector('.mw'), f = el.querySelector('.frac');
+      return (w ? w.textContent : '') + ' ' + (f ? htmlNodeText(f) : '');
+    }
+    if (el.tagName === 'BR') return ' ';
+    if (el.tagName === 'SVG') return '';
+    var out = '';
+    for (var i = 0; i < el.childNodes.length; i++) out += htmlNodeText(el.childNodes[i]);
+    return out;
+  }
+  function htmlTextOf(html){
+    try {
+      var d = document.createElement('div');
+      d.innerHTML = html;
+      return String(htmlNodeText(d)).replace(/\s+/g, ' ').trim();
+    } catch (e) { return ''; }
+  }
+  function recordWrongNote(q){
+    if (!window.GW3 || !q) return;
+    try {
+      var st = STAGE_BY_ID && state.stage != null ? STAGE_BY_ID[state.stage] : null;
+      var label = '블록 레이싱' + (st ? (' · ' + st.grade + '학년 ' + st.id + '단계 ' + st.title) : '');
+      var choices = (q.choices || []).map(function (ch) { return choiceTextOf(ch.c); });
+      var choiceHtml = (q.choices || []).map(function (ch) { return choiceHTML(ch.c); });
+      var ans = q.choices && q.choices[q.answerIndex] ? q.choices[q.answerIndex].c : null;
+      GW3.addWrongNote(STUDENT, {
+        id: 'racing:' + q.key, game: 'racing', key: q.key, label: label,
+        prompt: htmlTextOf(q.html), html: q.html,
+        choices: choices, choiceHtml: choiceHtml,
+        answer: choiceTextOf(ans), hint: q.hint || ''
+      });
+    } catch (e) {}
   }
 
   // ---------- 저장/보상 ----------

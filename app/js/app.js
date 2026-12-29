@@ -184,7 +184,17 @@
       reportCommentFor: '',
       reportSaving: false,
       reportSaveMsg: '',
-      pendingNotes: {}
+      pendingNotes: {},
+      /* v3 — 수강료 납부 (원장님 전용) */
+      tuitionMonth: monthOf(todayStr()),
+      tuition: [],
+      tuitionSource: '',       /* 'cloud' | 'local' */
+      tuitionLoading: false,
+      tuitionLoaded: '',
+      /* v3 — 숙제 완료 (+30🪙) */
+      homework: [],
+      homeworkSource: '',
+      homeworkLoadedDate: ''
     },
     parent: {
       phase: 'login', /* checking | login | dashboard */
@@ -194,7 +204,9 @@
       name: '',
       code: '',
       remember: true,
-      calMonth: monthOf(todayStr())
+      calMonth: monthOf(todayStr()),
+      hwCheckedKey: '',
+      hwDoneToday: false
     },
     games: {
       phase: 'login', /* login | lobby */
@@ -206,7 +218,9 @@
       queue: [],
       activeGame: null,
       frameReady: false,
-      overlayStatus: { cls: '', text: '' }
+      overlayStatus: { cls: '', text: '' },
+      hwCheckedKey: '',
+      hwDoneToday: false
     }
   };
 
@@ -219,6 +233,8 @@
     addsub: { key: 'addsub', short: '팡팡 덧셈·뺄셈', fallbackTitle: '구월서 팡팡 덧셈·뺄셈', src: 'addsub/index.html', icon: '🎈', cls: 'gc-addsub', icoCls: 'addsub' },
     /* 아래 5종은 루트(v11)에 이미 배포된 게임·방·랭킹을 같은 출처 상대 경로로 연다. */
     division: { key: 'division', short: '나눗셈 성 구출 대작전', fallbackTitle: '구월서 나눗셈 성 구출 대작전', src: '../division/index.html', icon: '⚔️', cls: 'gc-division', icoCls: 'division', external: true },
+    /* v3 — 게임 3종에서 틀린 문제를 모아 다시 푸는 전용 페이지 (내부 페이지) */
+    review: { key: 'review', short: '오답 다시 풀기', fallbackTitle: '구월서 오답 다시 풀기', src: 'review/index.html', icon: '🔥', cls: 'gc-review', icoCls: 'review' },
     multiply: { key: 'multiply', short: '로얄 곱셈 왕국', fallbackTitle: '구월서 로얄 곱셈 왕국', src: '../multiply/index.html', icon: '👑', cls: 'gc-multiply', icoCls: 'multiply', external: true },
     geometry: { key: 'geometry', short: '입체도형 챌린지', fallbackTitle: '구월서 입체도형 챌린지', src: '../geometry/index.html', icon: '🧊', cls: 'gc-geometry', icoCls: 'geometry', external: true },
     room: { key: 'room', short: '내 방 꾸미기', fallbackTitle: '내 방 꾸미기', src: '../room/index.html', icon: '🏠', cls: 'gc-room', icoCls: 'room', external: true },
@@ -342,6 +358,14 @@
     State.teacher.loadedMonths = {};
     State.teacher.reportComment = '';
     State.teacher.reportCommentFor = '';
+    State.teacher.tuitionMonth = monthOf(todayStr());
+    State.teacher.tuition = [];
+    State.teacher.tuitionSource = '';
+    State.teacher.tuitionLoaded = '';
+    State.teacher.tuitionLoading = false;
+    State.teacher.homework = [];
+    State.teacher.homeworkSource = '';
+    State.teacher.homeworkLoadedDate = '';
     render();
     loadTeacherData();
   }
@@ -355,16 +379,27 @@
     State.teacher.dataError = '';
     var month = monthOf(State.teacher.attDate);
     var range = monthRange(month);
+    var tuiMonth = State.teacher.tuitionMonth || monthOf(todayStr());
+    var hwDate = State.teacher.attDate || todayStr();
     Promise.all([
       Store.listStudents(),
       Store.listScores(),
-      Store.listAttendanceRange(range.from, range.to)
+      Store.listAttendanceRange(range.from, range.to),
+      Store.listTuition(tuiMonth),
+      Store.listHomework(hwDate)
     ]).then(function (res) {
       var t = State.teacher;
       t.students = res[0] || [];
       t.scores = res[1] || [];
       t.attendance = res[2] || [];
       t.loadedMonths[month] = true;
+      t.tuition = (res[3] && res[3].records) || [];
+      t.tuitionSource = (res[3] && res[3].source) || 'local';
+      t.tuitionLoaded = tuiMonth;
+      t.tuitionLoading = false;
+      t.homework = (res[4] && res[4].records) || [];
+      t.homeworkSource = (res[4] && res[4].source) || 'local';
+      t.homeworkLoadedDate = hwDate;
       t.dataLoading = false;
       t.scoreStudentId = t.scoreStudentId || (t.students[0] && t.students[0].id) || null;
       t.reportStudentId = t.reportStudentId || (t.students[0] && t.students[0].id) || null;
@@ -453,7 +488,8 @@
       { id: 'students', ico: '👧', label: '학생 관리' },
       { id: 'attendance', ico: '✔', label: '오늘 출결' },
       { id: 'scores', ico: '📝', label: '성적·평가' },
-      { id: 'report', ico: '💌', label: '월간 리포트' }
+      { id: 'report', ico: '💌', label: '월간 리포트' },
+      { id: 'tuition', ico: '💰', label: '수강료' }
     ].map(function (s) {
       return '<button type="button" class="' + (sub === s.id ? 'active' : '') + '" data-act="t-sub" data-sub="' + s.id + '"' +
         (sub === s.id ? ' aria-pressed="true"' : ' aria-pressed="false"') + '>' +
@@ -470,6 +506,7 @@
       if (sub === 'students') body += studentsViewHtml();
       else if (sub === 'attendance') body += attendanceViewHtml();
       else if (sub === 'scores') body += scoresViewHtml();
+      else if (sub === 'tuition') body += tuitionViewHtml();
       else body += reportViewHtml();
     }
 
@@ -722,6 +759,8 @@
       }).join('');
       var pendingKey = s.id + '|' + date;
       var noteVal = rec ? (rec.note || '') : (t.pendingNotes[pendingKey] || '');
+      var hwRec = homeworkRecordOf(s.id, date);
+      var hwOn = !!hwRec;
       return '<div class="card att-card" data-att-card="' + esc(s.id) + '">' +
         '<div class="att-head">' +
           '<div class="avatar sm a' + (i % 6) + '" aria-hidden="true">' + esc(initial) + '</div>' +
@@ -731,6 +770,13 @@
         '<div class="att-btns" role="group" aria-label="' + esc(s.name) + ' 출결 선택">' + btns + '</div>' +
         '<input class="input att-note" type="text" maxlength="80" data-act="att-note" data-student-id="' + esc(s.id) + '" ' +
           'placeholder="비고 한 줄 (예: 교재 2쪽까지)" aria-label="' + esc(s.name) + ' 비고" value="' + esc(noteVal) + '">' +
+        '<div class="hw-row" data-hw-card="' + esc(s.id) + '">' +
+          '<button type="button" class="hw-btn' + (hwOn ? ' on' : '') + '" data-act="hw-toggle" data-student-id="' + esc(s.id) + '" aria-pressed="' + (hwOn ? 'true' : 'false') + '">' +
+            (hwOn ? '✅ 숙제 완료 (+30🪙 지급됨)' : '📚 숙제 완료 (+30🪙)') +
+          '</button>' +
+          (hwOn ? '<span class="hw-state">' + esc(shortDate(date)) + ' · +30🪙 지급 완료 · 다시 누르면 취소</span>'
+                 : '<span class="hw-state off">누르면 숙제 기록 + 게임 코인 +30🪙</span>') +
+        '</div>' +
       '</div>';
     }).join('');
 
@@ -832,6 +878,72 @@
     } else {
       render();
     }
+    ensureHomeworkDate(newDate);
+  }
+
+  /* ---------- v3: 숙제 완료 기록 (+30🪙 보상) ---------- */
+  function homeworkRecordOf(studentId, date) {
+    var t = State.teacher;
+    if (t.homeworkLoadedDate === date) {
+      for (var i = 0; i < t.homework.length; i++) {
+        var r = t.homework[i];
+        if (r && r.done && r.studentId === studentId && r.date === date) return r;
+      }
+    }
+    if (window.GW3) {
+      var local = GW3.getHomework(studentId, date);
+      if (local) return local;
+    }
+    return null;
+  }
+
+  function ensureHomeworkDate(date) {
+    var t = State.teacher;
+    if (t.homeworkLoadedDate === date) return Promise.resolve();
+    return Store.listHomework(date).then(function (res) {
+      if (t.attDate !== date) return;
+      t.homework = (res && res.records) || [];
+      t.homeworkSource = (res && res.source) || 'local';
+      t.homeworkLoadedDate = date;
+      if (State.tab === 'teacher' && State.teacher.sub === 'attendance') render();
+    });
+  }
+
+  function onHomeworkToggle(studentId) {
+    var t = State.teacher;
+    var date = t.attDate;
+    var st = findStudent(studentId);
+    if (!st) return;
+    var existing = homeworkRecordOf(studentId, date);
+    var name = st.name;
+    if (existing) {
+      /* 같은 날 다시 누르면 취소 — +30🪙도 함께 회수한다 */
+      if (window.GW3) {
+        GW3.setHomeworkRecord(studentId, name, date, false, 0);
+        GW3.addBonus(name, -30, 'homework', date);
+      }
+      t.homework = t.homework.filter(function (r) { return !(r.studentId === studentId && r.date === date); });
+      Store.saveHomework({ studentId: studentId, studentName: name, date: date, done: false, coins: 0 }).then(function (res) {
+        if (res && res.source === 'local' && Store.isCloud) t.homeworkSource = 'local';
+      }).catch(function () {});
+      if (Store.isCloud && Store.grantHomeworkCoins) Store.grantHomeworkCoins(st, -30);
+      render();
+      toast(name + ' 숙제 완료를 취소했어요 · +30🪙 회수');
+      return;
+    }
+    var rec = { studentId: studentId, studentName: name, date: date, done: true, coins: 30, note: '' };
+    if (window.GW3) {
+      GW3.setHomeworkRecord(studentId, name, date, true, 30);
+      GW3.addBonus(name, 30, 'homework', date);
+    }
+    t.homework = t.homework.filter(function (r) { return !(r.studentId === studentId && r.date === date); }).concat([rec]);
+    if (t.homeworkLoadedDate !== date) { t.homeworkLoadedDate = date; t.homeworkSource = 'local'; }
+    Store.saveHomework(rec).then(function (res) {
+      if (res && res.source === 'local' && Store.isCloud) t.homeworkSource = 'local';
+    }).catch(function () {});
+    if (Store.isCloud && Store.grantHomeworkCoins) Store.grantHomeworkCoins(st, 30);
+    render();
+    toast('📚 ' + name + ' 숙제 완료! +30🪙 지급했어요');
   }
 
   /* ---------- 성적·평가 ---------- */
@@ -1196,10 +1308,251 @@
     return copyOrShow(RC.buildText(data), '카톡용 문구를 복사했어요', '카톡용 리포트 문구');
   }
 
+  /* ---------- v3: 수강료 납부 체크 (원장님 전용 · 학부모·공개 영역에 절대 노출 안 함) ---------- */
+  var TUITION_METHODS = [
+    { key: 'transfer', label: '계좌이체' },
+    { key: 'cash', label: '현금' },
+    { key: 'card', label: '카드' },
+    { key: 'other', label: '기타' }
+  ];
+  function methodLabel(key) {
+    for (var i = 0; i < TUITION_METHODS.length; i++) if (TUITION_METHODS[i].key === key) return TUITION_METHODS[i].label;
+    return '계좌이체';
+  }
+  function wonFmt(n) {
+    n = Math.max(0, Math.round(Number(n) || 0));
+    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '원';
+  }
+  function tuitionRecordOf(studentId, ym) {
+    var list = State.teacher.tuition || [];
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      if (r && r.studentId === studentId && r.yearMonth === ym) return r;
+    }
+    return null;
+  }
+  function tuitionDefaultOf(studentId) {
+    try { return (Store.getTuitionDefault && Store.getTuitionDefault(studentId)) || null; } catch (e) { return null; }
+  }
+  /* 학생별 이번 달 수강료·납부 상태 (기록이 없으면 지난달 금액을 기억해 미납으로 본다) */
+  function tuitionRowOf(s, ym) {
+    var rec = tuitionRecordOf(s.id, ym);
+    var def = tuitionDefaultOf(s.id);
+    var amount = rec ? Number(rec.amount) || 0 : (def ? Number(def.amount) || 0 : 0);
+    var status = rec ? (rec.status === 'paid' ? 'paid' : 'unpaid') : 'unpaid';
+    var method = rec ? (rec.method || (def && def.method) || 'transfer') : ((def && def.method) || 'transfer');
+    return {
+      student: s, rec: rec, amount: amount, status: status, method: method,
+      paidOn: rec ? (rec.paidOn || '') : '', memo: rec ? (rec.memo || '') : ''
+    };
+  }
+  function tuitionSummary(ym) {
+    var t = State.teacher;
+    var out = { paidTotal: 0, paidCount: 0, unpaidCount: 0, unpaidTotal: 0, total: t.students.length };
+    t.students.forEach(function (s) {
+      var row = tuitionRowOf(s, ym);
+      if (row.status === 'paid') { out.paidCount++; out.paidTotal += row.amount; }
+      else { out.unpaidCount++; out.unpaidTotal += row.amount; }
+    });
+    return out;
+  }
+
+  function tuitionViewHtml() {
+    var t = State.teacher;
+    var ym = t.tuitionMonth;
+    if (!t.students.length) {
+      return '<div class="month-nav">' +
+          '<button type="button" class="icon-btn" data-act="tuition-prev-month" aria-label="이전 달">‹</button>' +
+          '<div class="month-label" id="tuitionMonthLabel">' + esc(ymLabel(ym)) + '</div>' +
+          '<button type="button" class="icon-btn" data-act="tuition-next-month" aria-label="다음 달">›</button>' +
+        '</div>' +
+        '<div class="card"><div class="empty"><span class="e-ico" aria-hidden="true">💰</span>먼저 ‘학생 관리’에서 학생을 등록해 주세요.</div></div>';
+    }
+    var sum = tuitionSummary(ym);
+    var src = t.tuitionSource || 'local';
+    var badgeHtml = src === 'cloud'
+      ? '<div class="cloud-note" id="tuitionSourceBadge"><span aria-hidden="true">☁️</span><span>클라우드에 자동 저장돼요</span></div>'
+      : '<div class="cloud-note pending" id="tuitionSourceBadge"><span aria-hidden="true">💾</span><span>기기에 저장 중 · DB SQL 실행 시 클라우드 동기화</span></div>';
+
+    var cards = t.students.map(function (s, i) {
+      var row = tuitionRowOf(s, ym);
+      var initial = Array.from(s.name || '?')[0] || '?';
+      var sub = [s.school, s.grade].filter(Boolean).join(' · ') || '학생';
+      var paid = row.status === 'paid';
+      var opts = TUITION_METHODS.map(function (m) {
+        return '<option value="' + m.key + '"' + (row.method === m.key ? ' selected' : '') + '>' + m.label + '</option>';
+      }).join('');
+      return '<div class="card tui-card' + (paid ? ' paid' : '') + '" data-tui-card="' + esc(s.id) + '" data-student-id="' + esc(s.id) + '">' +
+        '<div class="tui-head">' +
+          '<div class="avatar sm a' + (i % 6) + '" aria-hidden="true">' + esc(initial) + '</div>' +
+          '<div class="grow"><div class="tui-name">' + esc(s.name) + '</div><div class="tui-sub">' + esc(sub) + '</div></div>' +
+          '<span class="tui-chip ' + row.status + '" data-tui="status-chip">' + (paid ? '납부' : '미납') + '</span>' +
+        '</div>' +
+        '<label class="tui-amount-row">' +
+          '<span class="tui-lbl">월 수강료</span>' +
+          '<span class="tui-amount-wrap"><input class="input tui-amount" type="number" inputmode="numeric" min="0" step="1000" data-act="tuition-amount" data-student-id="' + esc(s.id) + '" value="' + (row.amount || '') + '" placeholder="0" aria-label="' + esc(s.name) + ' 월 수강료"><span class="tui-won">원</span></span>' +
+        '</label>' +
+        '<div class="tui-btns" role="group" aria-label="' + esc(s.name) + ' 납부 상태">' +
+          '<button type="button" class="tui-st-btn paid' + (paid ? ' on' : '') + '" data-act="tuition-status" data-student-id="' + esc(s.id) + '" data-status="paid" aria-pressed="' + (paid ? 'true' : 'false') + '">✓ 납부</button>' +
+          '<button type="button" class="tui-st-btn unpaid' + (!paid ? ' on' : '') + '" data-act="tuition-status" data-student-id="' + esc(s.id) + '" data-status="unpaid" aria-pressed="' + (!paid ? 'true' : 'false') + '">미납</button>' +
+        '</div>' +
+        '<div class="tui-fields">' +
+          '<label class="tui-field"><span class="tui-lbl">납부일</span>' +
+            '<input class="input tui-date" type="date" data-act="tuition-paid-on" data-student-id="' + esc(s.id) + '" value="' + esc(row.paidOn) + '" aria-label="' + esc(s.name) + ' 납부일"></label>' +
+          '<label class="tui-field"><span class="tui-lbl">결제 방법</span>' +
+            '<select class="select tui-method" data-act="tuition-method" data-student-id="' + esc(s.id) + '" aria-label="' + esc(s.name) + ' 결제 방법">' + opts + '</select></label>' +
+        '</div>' +
+        '<input class="input tui-memo" type="text" maxlength="120" data-act="tuition-memo" data-student-id="' + esc(s.id) + '" value="' + esc(row.memo) + '" placeholder="메모 (예: 현금영수증 발급 · 1월 5일 입금)" aria-label="' + esc(s.name) + ' 수강료 메모">' +
+      '</div>';
+    }).join('');
+
+    return '<div class="month-nav">' +
+        '<button type="button" class="icon-btn" data-act="tuition-prev-month" aria-label="이전 달">‹</button>' +
+        '<div class="month-label" id="tuitionMonthLabel">' + esc(ymLabel(ym)) + '</div>' +
+        '<button type="button" class="icon-btn" data-act="tuition-next-month" aria-label="다음 달">›</button>' +
+        '<button type="button" class="btn btn-sm btn-soft today-btn" data-act="tuition-this-month">이번 달</button>' +
+      '</div>' +
+      badgeHtml +
+      '<div class="card tui-sum" id="tuitionSummary">' +
+        '<div class="tui-sum-grid">' +
+          '<div class="tui-tile total"><div class="tt-cap">이번 달 총 수입</div><div class="tt-num" data-tui="paid-total">' + wonFmt(sum.paidTotal) + '</div><div class="tt-sub">납부 합계</div></div>' +
+          '<div class="tui-tile paid"><div class="tt-cap">납부 완료</div><div class="tt-num"><span data-tui="paid-count">' + sum.paidCount + '</span>명</div><div class="tt-sub">전체 ' + sum.total + '명</div></div>' +
+          '<div class="tui-tile unpaid"><div class="tt-cap">미납</div><div class="tt-num"><span data-tui="unpaid-count">' + sum.unpaidCount + '</span>명</div><div class="tt-sub" data-tui="unpaid-total">' + wonFmt(sum.unpaidTotal) + '</div></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="sec-head"><h2 class="sec-title">' + esc(ymLabel(ym)) + ' 수강료</h2><span class="sec-sub">원장님 전용</span></div>' +
+      cards +
+      '<p class="hint" style="margin:2px 4px 0">수강료 납부 기록은 원장님 화면에만 보여요. 학부모·학생 화면과 공개 영역에는 나타나지 않아요.' +
+      ' 입력하는 즉시 이 기기에 저장되고, Supabase 에 수강료 표(migration_v3.sql)를 만들면 클라우드로도 동기화돼요.</p>';
+  }
+
+  function updateTuitionSummaryDom() {
+    var el = $('#tuitionSummary');
+    if (!el) return;
+    var sum = tuitionSummary(State.teacher.tuitionMonth);
+    var set = function (k, v) { var n = $('[data-tui="' + k + '"]', el); if (n) n.textContent = v; };
+    set('paid-total', wonFmt(sum.paidTotal));
+    set('paid-count', String(sum.paidCount));
+    set('unpaid-count', String(sum.unpaidCount));
+    set('unpaid-total', wonFmt(sum.unpaidTotal));
+  }
+
+  function updateTuitionSourceBadge() {
+    var el = $('#tuitionSourceBadge');
+    if (!el) return;
+    if ((State.teacher.tuitionSource || 'local') === 'cloud') {
+      el.className = 'cloud-note';
+      el.innerHTML = '<span aria-hidden="true">☁️</span><span>클라우드에 자동 저장돼요</span>';
+    } else {
+      el.className = 'cloud-note pending';
+      el.innerHTML = '<span aria-hidden="true">💾</span><span>기기에 저장 중 · DB SQL 실행 시 클라우드 동기화</span>';
+    }
+  }
+
+  function updateTuitionCardDom(studentId) {
+    var card = document.querySelector('.tui-card[data-student-id="' + String(studentId).replace(/"/g, '\\"') + '"]');
+    if (!card) return;
+    var ym = State.teacher.tuitionMonth;
+    var st = findStudent(studentId);
+    if (!st) return;
+    var row = tuitionRowOf(st, ym);
+    var paid = row.status === 'paid';
+    card.classList.toggle('paid', paid);
+    var chip = $('[data-tui="status-chip"]', card);
+    if (chip) { chip.className = 'tui-chip ' + row.status; chip.textContent = paid ? '납부' : '미납'; }
+    var pb = $('.tui-st-btn.paid', card), ub = $('.tui-st-btn.unpaid', card);
+    if (pb) { pb.classList.toggle('on', paid); pb.setAttribute('aria-pressed', paid ? 'true' : 'false'); }
+    if (ub) { ub.classList.toggle('on', !paid); ub.setAttribute('aria-pressed', !paid ? 'true' : 'false'); }
+  }
+
+  function readTuitionCardInputs(studentId) {
+    var card = document.querySelector('.tui-card[data-student-id="' + String(studentId).replace(/"/g, '\\"') + '"]');
+    if (!card) return {};
+    var out = {};
+    var amtEl = $('[data-act="tuition-amount"]', card);
+    var paidEl = $('[data-act="tuition-paid-on"]', card);
+    var methEl = $('[data-act="tuition-method"]', card);
+    var memoEl = $('[data-act="tuition-memo"]', card);
+    if (amtEl) out.amount = Math.max(0, Math.min(10000000, parseInt(String(amtEl.value).replace(/[^0-9-]/g, ''), 10) || 0));
+    if (paidEl) out.paidOn = paidEl.value || '';
+    if (methEl) out.method = methEl.value || '';
+    if (memoEl) out.memo = String(memoEl.value || '').trim().slice(0, 120);
+    return out;
+  }
+
+  function upsertTuitionRecord(studentId, patch) {
+    var t = State.teacher;
+    var ym = t.tuitionMonth;
+    var st = findStudent(studentId);
+    if (!st) return null;
+    var cur = tuitionRecordOf(studentId, ym);
+    var def = tuitionDefaultOf(studentId);
+    var base = cur ? {
+      id: cur.id || '', studentId: studentId, studentName: st.name, yearMonth: ym,
+      amount: Number(cur.amount) || 0, status: cur.status === 'paid' ? 'paid' : 'unpaid',
+      paidOn: cur.paidOn || '', method: cur.method || (def && def.method) || 'transfer',
+      memo: cur.memo || '', updatedAt: cur.updatedAt || ''
+    } : {
+      id: '', studentId: studentId, studentName: st.name, yearMonth: ym,
+      amount: def ? (Number(def.amount) || 0) : 0, status: 'unpaid',
+      paidOn: '', method: (def && def.method) || 'transfer', memo: '', updatedAt: ''
+    };
+    var fromDom = readTuitionCardInputs(studentId);
+    Object.keys(fromDom).forEach(function (k) { if (fromDom[k] !== undefined) base[k] = fromDom[k]; });
+    if (patch) Object.keys(patch).forEach(function (k) { if (patch[k] !== undefined) base[k] = patch[k]; });
+    base.amount = Math.max(0, Math.min(10000000, Math.round(Number(base.amount) || 0)));
+    base.status = base.status === 'paid' ? 'paid' : 'unpaid';
+    if (base.status === 'paid' && !base.paidOn) base.paidOn = todayStr();
+    if (base.status !== 'paid') base.paidOn = '';
+    var mKeys = TUITION_METHODS.map(function (m) { return m.key; });
+    if (mKeys.indexOf(base.method) < 0) base.method = 'transfer';
+    base.memo = String(base.memo || '').slice(0, 120);
+    base.updatedAt = new Date().toISOString();
+
+    t.tuition = t.tuition.filter(function (r) { return !(r && r.studentId === studentId && r.yearMonth === ym); }).concat([base]);
+    updateTuitionSummaryDom();
+    updateTuitionCardDom(studentId);
+    Store.saveTuition(base).then(function (res) {
+      if (!res) return;
+      if (res.source === 'cloud' || res.source === 'local') {
+        var prev = t.tuitionSource;
+        t.tuitionSource = res.source;
+        if (prev !== res.source) updateTuitionSourceBadge();
+      }
+      /* 기억된 기본값이 바뀌었을 수 있으니 요약을 다시 계산 */
+      updateTuitionSummaryDom();
+    }).catch(function () {});
+    return base;
+  }
+
+  function loadTuitionMonth(ym) {
+    var t = State.teacher;
+    if (!/^\d{4}-\d{2}$/.test(String(ym))) return;
+    t.tuitionMonth = ym;
+    t.tuitionLoading = true;
+    render();
+    Store.listTuition(ym).then(function (res) {
+      if (t.tuitionMonth !== ym) return;
+      t.tuition = (res && res.records) || [];
+      t.tuitionSource = (res && res.source) || 'local';
+      t.tuitionLoaded = ym;
+      t.tuitionLoading = false;
+      if (State.tab === 'teacher' && State.teacher.sub === 'tuition') render();
+    }).catch(function () {
+      if (t.tuitionMonth !== ym) return;
+      t.tuitionLoading = false;
+      t.tuitionLoaded = ym;
+      if (State.tab === 'teacher' && State.teacher.sub === 'tuition') render();
+    });
+  }
+
   function afterTeacherRender() {
     var t = State.teacher;
     if (t.phase === 'workspace' && t.sub === 'report') {
       redrawReport();
+    }
+    if (t.phase === 'workspace' && t.sub === 'tuition' && t.tuitionLoaded !== t.tuitionMonth && !t.tuitionLoading) {
+      loadTuitionMonth(t.tuitionMonth);
     }
   }
 
@@ -1225,6 +1578,8 @@
               State.parent.phase = 'dashboard';
               State.parent.error = '';
               State.parent.calMonth = monthOf(todayStr());
+              State.parent.hwCheckedKey = '';
+              State.parent.hwDoneToday = false;
             } else {
               try { localStorage.removeItem(PARENT_REMEMBER_KEY); } catch (e) {}
               State.parent.phase = 'login';
@@ -1293,6 +1648,8 @@
         p.phase = 'dashboard';
         p.error = '';
         p.calMonth = monthOf(todayStr());
+        p.hwCheckedKey = '';
+        p.hwDoneToday = false;
         if (p.remember) lsSet(PARENT_REMEMBER_KEY, JSON.stringify({ name: name, code: code }));
         else { try { localStorage.removeItem(PARENT_REMEMBER_KEY); } catch (e) {} }
         render();
@@ -1314,6 +1671,8 @@
     State.parent.phase = 'login';
     State.parent.code = '';
     State.parent.error = '';
+    State.parent.hwCheckedKey = '';
+    State.parent.hwDoneToday = false;
     try { localStorage.removeItem(PARENT_REMEMBER_KEY); } catch (e) {}
     render();
     toast('로그아웃했어요. 이 기기에 저장된 코드도 지웠어요');
@@ -1424,6 +1783,8 @@
         '</div>' +
       '</div>' +
 
+      '<div class="hw-badge" id="parentHomeworkBadge"' + (p.hwDoneToday ? '' : ' hidden') + '>📚 오늘 숙제 보상 +30🪙 받았어요!</div>' +
+
       '<div class="card">' +
         '<div class="cal-head">' +
           '<button type="button" class="icon-btn" data-act="cal-prev" aria-label="이전 달">‹</button>' +
@@ -1467,6 +1828,56 @@
         try { codeEl.setSelectionRange(pos, pos); } catch (e) {}
       });
     }
+    parentCheckHomeworkBadge();
+  }
+
+  /* ---------- v3: 오늘 숙제 보상 배지 (`📚 오늘 숙제 보상 +30🪙 받았어요!`) ---------- */
+  function checkHomeworkToday(name, code) {
+    var today = todayStr();
+    if (window.GW3 && GW3.findHomeworkByName(name, today)) return Promise.resolve(true);
+    if (!Store.getHomeworkStatus) return Promise.resolve(false);
+    return Store.getHomeworkStatus(name, code, today).then(function (res) {
+      return !!(res && res.ok && res.done);
+    }).catch(function () {
+      return !!(window.GW3 && GW3.findHomeworkByName(name, today));
+    });
+  }
+
+  function parentCheckHomeworkBadge() {
+    var p = State.parent;
+    if (p.phase !== 'dashboard' || !p.session) return;
+    var st = (p.session.data && p.session.data.student) || {};
+    var name = st.name || p.session.name || '';
+    var key = name + '|' + todayStr();
+    if (p.hwCheckedKey === key) return;
+    p.hwCheckedKey = key;
+    checkHomeworkToday(name, p.session.code).then(function (done) {
+      if (State.parent.phase !== 'dashboard' || State.parent.hwCheckedKey !== key) return;
+      p.hwDoneToday = !!done;
+      if (done) {
+        var el = $('#parentHomeworkBadge');
+        if (el) el.hidden = false;
+        toast('📚 오늘 숙제 보상 +30🪙 받았어요!');
+      }
+    });
+  }
+
+  function gamesCheckHomeworkBadge() {
+    var g = State.games;
+    if (g.phase !== 'lobby' || !g.session) return;
+    var name = g.session.mode === 'code' ? g.session.name : '게스트';
+    var key = (g.session.gameName || name) + '|' + todayStr();
+    if (g.hwCheckedKey === key) return;
+    g.hwCheckedKey = key;
+    checkHomeworkToday(name, g.session.code).then(function (done) {
+      if (State.games.phase !== 'lobby' || State.games.hwCheckedKey !== key) return;
+      g.hwDoneToday = !!done;
+      if (done) {
+        var el = $('#gamesHomeworkBadge');
+        if (el) el.hidden = false;
+        toast('📚 오늘 숙제 보상 +30🪙 받았어요!');
+      }
+    });
   }
 
   /* =========================================================
@@ -1676,6 +2087,20 @@
       '</div>' +
       '<div class="' + noteCls + '" id="cloudNote">' + noteHtml + '</div>' +
 
+      '<div class="hw-badge" id="gamesHomeworkBadge"' + (g.hwDoneToday ? '' : ' hidden') + '>📚 오늘 숙제 보상 +30🪙 받았어요!</div>' +
+
+      (function () {
+        var wn = (window.GW3 && GW3.readWrongNotes(gname)) || [];
+        return '<button type="button" class="review-quick" id="reviewQuickBtn" data-act="play-game" data-game="review" aria-label="오답 다시 풀기">' +
+          '<span class="rq-ico" aria-hidden="true">🔥</span>' +
+          '<span class="rq-body">' +
+            '<span class="rq-label">오답 다시 풀기</span>' +
+            '<span class="rq-sub">' + (wn.length ? '틀린 문제 ' + wn.length + '개 · 맞히면 오답 졸업 +5🪙' : '틀린 문제 없음 · 체험용 복습 퀴즈로 연습해요') + '</span>' +
+          '</span>' +
+          '<span class="rq-go" aria-hidden="true">▶</span>' +
+        '</button>';
+      })() +
+
       '<div class="quick-grid" aria-label="내 방과 실시간 전체 랭킹">' +
         '<button type="button" class="quick-btn room" data-act="play-game" data-game="room">' +
           '<span class="qb-ico" aria-hidden="true">🏠</span>' +
@@ -1721,6 +2146,7 @@
         try { codeEl.setSelectionRange(pos, pos); } catch (e) {}
       });
     }
+    gamesCheckHomeworkBadge();
   }
 
   /* ---------- 게임 세션 ---------- */
@@ -1873,6 +2299,7 @@
         g.phase = 'lobby';
         g.error = '';
         g.name = ''; g.code = '';
+        g.hwCheckedKey = ''; g.hwDoneToday = false;
         if (State.tab === 'games') render();
         toast(realName + ' 학생, 반가워요!');
       });
@@ -1889,6 +2316,7 @@
     g.phase = 'lobby';
     g.error = '';
     g.name = ''; g.code = '';
+    g.hwCheckedKey = ''; g.hwDoneToday = false;
     render();
     window.scrollTo(0, 0);
   }
@@ -1900,6 +2328,8 @@
     State.games.error = '';
     State.games.name = '';
     State.games.code = '';
+    State.games.hwCheckedKey = '';
+    State.games.hwDoneToday = false;
     saveState.next = null;
     render();
     window.scrollTo(0, 0);
@@ -1922,7 +2352,9 @@
     $('#gameOverlay').hidden = false;
     $('#gobTitle').textContent = g.short;
     $('#gameLoading').hidden = false;
-    if (g.external) {
+    if (key === 'review') {
+      setOverlayStatus('', session.mode === 'code' ? '🔥 오답 노트 · 기기에 저장' : '게스트 · 기기에 저장');
+    } else if (g.external) {
       if (session.mode === 'code') setOverlayStatus('ok', '☁ 실시간 랭킹 저장');
       else setOverlayStatus('', '게스트 · 기기에 저장');
     } else {
@@ -2028,6 +2460,7 @@
       case 'att-next-day': moveAttDate(addDays(t.attDate, 1)); break;
       case 'att-today': moveAttDate(todayStr()); break;
       case 'att-status': onAttendanceStatus(target.getAttribute('data-student-id'), target.getAttribute('data-status')); break;
+      case 'hw-toggle': onHomeworkToggle(target.getAttribute('data-student-id')); break;
 
       /* --- 성적 --- */
       case 'score-student': t.scoreStudentId = target.getAttribute('data-id'); render(); break;
@@ -2046,6 +2479,23 @@
       case 'report-next-month': changeReportPeriod(null, addMonths(t.reportMonth, 1)); break;
       case 'report-image': saveReportImage(); break;
       case 'report-text': copyReportText(); break;
+
+      /* --- 수강료 (v3 · 원장님 전용) --- */
+      case 'tuition-prev-month': loadTuitionMonth(addMonths(t.tuitionMonth, -1)); break;
+      case 'tuition-next-month': loadTuitionMonth(addMonths(t.tuitionMonth, 1)); break;
+      case 'tuition-this-month': loadTuitionMonth(monthOf(todayStr())); break;
+      case 'tuition-status': {
+        var tSid = target.getAttribute('data-student-id');
+        var tSt = target.getAttribute('data-status') === 'paid' ? 'paid' : 'unpaid';
+        var curRec = tuitionRecordOf(tSid, t.tuitionMonth);
+        var patch = { status: tSt };
+        if (tSt === 'paid' && curRec && curRec.paidOn) patch.paidOn = curRec.paidOn;
+        upsertTuitionRecord(tSid, patch);
+        render();
+        var stT = findStudent(tSid);
+        if (stT) toast(stT.name + ' · ' + (tSt === 'paid' ? '납부 완료로 표시했어요' : '미납으로 표시했어요'));
+        break;
+      }
 
       /* --- 학부모 --- */
       case 'parent-logout': parentLogout(); break;
@@ -2068,6 +2518,16 @@
       moveAttDate(target.value || todayStr());
     } else if (act === 'att-note') {
       onAttendanceNoteChange(target.getAttribute('data-student-id'), target.value);
+    } else if (act === 'tuition-amount') {
+      var amt = parseInt(String(target.value).replace(/[^0-9-]/g, ''), 10);
+      if (!isFinite(amt) || amt < 0) amt = 0;
+      upsertTuitionRecord(target.getAttribute('data-student-id'), { amount: Math.min(10000000, amt) });
+    } else if (act === 'tuition-paid-on') {
+      upsertTuitionRecord(target.getAttribute('data-student-id'), { paidOn: target.value || '' });
+    } else if (act === 'tuition-method') {
+      upsertTuitionRecord(target.getAttribute('data-student-id'), { method: target.value || 'transfer' });
+    } else if (act === 'tuition-memo') {
+      upsertTuitionRecord(target.getAttribute('data-student-id'), { memo: String(target.value || '').trim() });
     }
   }
 

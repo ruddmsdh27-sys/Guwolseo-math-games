@@ -547,6 +547,7 @@ a.tb-link{ text-decoration:none; cursor:pointer; }
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="../student.js"></script>
+<script src="../js/v3-lib.js"></script>
 <script src="../js/game-bridge.js"></script>
 <script>
 (function(){
@@ -2081,6 +2082,8 @@ function answer(side){
 }
 function correctMove(side, now, btn){
   btn.classList.add('flash-ok');
+  /* v3 — 오답 노트에 있던 같은 문제를 맞혔으면 '오답 졸업' 처리 */
+  if (window.GW3 && state.q) GW3.removeWrongNote(STUDENT, 'gugudan:' + state.q.key);
   state.combo += 1;
   if (state.combo > state.maxCombo) state.maxCombo = state.combo;
   state.fever = state.combo >= 10;
@@ -2120,6 +2123,7 @@ function missMove(side, now, btn){
   if (btn) btn.classList.add('flash-bad');
   state.phase = 'wobble';
   state.wobbleT0 = now;
+  recordWrongNote(state.q);
   state.wrong = {
     side: side,
     chosen: side === 'L' ? state.options.left : state.options.right,
@@ -2135,6 +2139,7 @@ function missMove(side, now, btn){
 function missTimeout(now){
   state.phase = 'wobble';
   state.wobbleT0 = now;
+  recordWrongNote(state.q);
   state.wrong = {
     side: null, chosen: null, timeout: true,
     formula: formulaOf(state.q), correct: state.q.answer
@@ -2147,6 +2152,20 @@ function formulaOf(q){
   if (!q) return '';
   if (q.kind === 'count') return q.gs + '개씩 ' + q.groups + '묶음 = ' + q.answer;
   return q.a + ' × ' + q.b + ' = ' + q.answer;
+}
+/* ---------- v3: 틀린 문제를 오답 노트(gw_wrong_notes_<학생>)에 기록 ---------- */
+function wrongHintFor(q){
+  if (!q) return '';
+  if (q.kind === 'count') return q.gs + '개씩 ' + q.groups + '묶음 = ' + q.gs + ' × ' + q.groups + '. ' + q.gs + '씩 ' + (q.groups - 1) + '번 더하면 ' + (q.gs * (q.groups - 1)) + ', ' + q.gs + '을 한 번 더! 답은 ' + q.answer + '이에요.';
+  return q.a + ' × ' + q.b + '는 ' + q.a + ' × ' + (q.b - 1) + ' = ' + (q.a * (q.b - 1)) + ' 에 ' + q.a + '을 한 번 더하면 ' + q.answer + '이에요.';
+}
+function recordWrongNote(q){
+  if (!window.GW3 || !q) return;
+  GW3.addWrongNote(STUDENT, {
+    id: 'gugudan:' + q.key, game: 'gugudan', key: q.key,
+    label: '무한의 구구단 계단 · ' + (MODES[state.mode] ? MODES[state.mode].name : '구구단'),
+    prompt: q.text, answer: String(q.answer), hint: wrongHintFor(q)
+  });
 }
 function finishGame(){
   state.phase = 'over';

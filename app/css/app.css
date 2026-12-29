@@ -905,6 +905,91 @@ img, canvas { max-width: 100%; }
   border-radius: 14px; padding: 10px 12px; font-size: 12.5px; font-weight: 700; line-height: 1.5;
 }
 
+/* ------------------------------------------------ v3: 수강료 · 숙제 보상 · 오답 다시 풀기 */
+/* 원장님 하위 메뉴가 5개가 되었다 — 3개 + 2개 두 줄로 자연스럽게 나뉘도록 */
+.segment { display: flex; flex-wrap: wrap; gap: 4px; }
+.segment button { flex: 1 1 calc(28% - 4px); min-width: 0; }
+
+/* 숙제 완료 (+30🪙) 버튼 */
+.hw-row { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
+.hw-btn {
+  width: 100%; min-height: 46px; border-radius: 14px; padding: 0 12px;
+  border: 2px solid #F0D27A; background: var(--gold-050); color: #6B4A00;
+  font: inherit; font-size: 14.5px; font-weight: 900;
+  box-shadow: 0 3px 0 #F0D27A;
+}
+.hw-btn:active { transform: translateY(2px); box-shadow: none; }
+.hw-btn.on { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok); box-shadow: 0 3px 0 var(--ok-line); }
+.hw-state { font-size: 11.5px; font-weight: 800; color: var(--ok); text-align: center; }
+.hw-state.off { color: var(--faint); font-weight: 700; }
+
+/* 학부모·학생 화면의 오늘 숙제 보상 배지 */
+.hw-badge {
+  display: flex; align-items: center; gap: 7px;
+  margin: 0 0 12px; padding: 11px 13px; border-radius: 16px;
+  background: linear-gradient(160deg, #FFF9E3, #FFEBA8); border: 2px solid #E9C24B;
+  color: #6B4A00; font-size: 14px; font-weight: 900; box-shadow: 0 3px 0 #E9C24B;
+}
+.hw-badge[hidden] { display: none; }
+
+/* 수강료 요약 카드 */
+.tui-sum { padding: 13px 12px; }
+.tui-sum-grid { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 7px; }
+.tui-tile { border-radius: 14px; padding: 9px 6px 8px; text-align: center; border: 2px solid transparent; min-width: 0; }
+.tui-tile .tt-cap { font-size: 11px; font-weight: 800; opacity: .85; white-space: nowrap; }
+.tui-tile .tt-num { font-family: var(--font-title); font-size: 19px; line-height: 1.2; margin-top: 2px; word-break: keep-all; }
+.tui-tile .tt-sub { font-size: 10.5px; font-weight: 800; margin-top: 1px; opacity: .8; word-break: keep-all; }
+.tui-tile.total { background: var(--navy-050); border-color: #C9D8F7; color: var(--navy); }
+.tui-tile.paid { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok); }
+.tui-tile.unpaid { background: var(--bad-bg); border-color: var(--bad-line); color: var(--bad); }
+
+/* 수강료 학생 카드 */
+.tui-card { padding: 14px; }
+.tui-card.paid { background: #F7FCF8; border-color: #BFE5CB; }
+.tui-head { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; }
+.tui-name { font-family: var(--font-title); font-size: 18px; color: var(--ink); line-height: 1.2; }
+.tui-sub { font-size: 11.5px; color: var(--muted); font-weight: 700; }
+.tui-chip {
+  margin-left: auto; flex: 0 0 auto; border-radius: 999px; padding: 5px 11px;
+  font-size: 12.5px; font-weight: 900; border: 2px solid transparent;
+}
+.tui-chip.paid { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok); }
+.tui-chip.unpaid { background: var(--bad-bg); border-color: var(--bad-line); color: var(--bad); }
+.tui-lbl { font-size: 12px; font-weight: 800; color: var(--muted); }
+.tui-amount-row { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
+.tui-amount-row .tui-lbl { flex: 0 0 auto; }
+.tui-amount-wrap { flex: 1 1 auto; display: flex; align-items: center; gap: 5px; min-width: 0; }
+.tui-amount { min-width: 0; text-align: right; font-weight: 800; }
+.tui-won { font-size: 13.5px; font-weight: 800; color: var(--muted); flex: 0 0 auto; }
+.tui-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 9px; }
+.tui-st-btn {
+  min-height: 42px; border-radius: 12px; border: 2px solid var(--line-strong);
+  background: #fff; color: var(--muted); font: inherit; font-size: 14px; font-weight: 900;
+  box-shadow: 0 3px 0 var(--line-strong);
+}
+.tui-st-btn:active { transform: translateY(2px); box-shadow: none; }
+.tui-st-btn.paid.on { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok); box-shadow: 0 3px 0 var(--ok-line); }
+.tui-st-btn.unpaid.on { background: var(--bad-bg); border-color: var(--bad-line); color: var(--bad); box-shadow: 0 3px 0 var(--bad-line); }
+.tui-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.tui-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.tui-date { padding: 0 8px; font-size: 13px; min-width: 0; width: 100%; }
+.tui-method { padding: 0 8px; font-size: 13.5px; min-width: 0; width: 100%; }
+.tui-memo { font-size: 13.5px; }
+
+/* 수학게임 탭 — 오답 다시 풀기 퀵 버튼 */
+.review-quick {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+  margin: 0 0 12px; padding: 12px 14px; border-radius: 20px;
+  border: 2px solid #F3A78D; background: linear-gradient(160deg, #FFF1EC 0%, #FFD3C2 100%);
+  box-shadow: 0 4px 0 #F3A78D; color: var(--ink); font: inherit;
+}
+.review-quick:active { transform: translateY(2px); box-shadow: 0 2px 0 #F3A78D; }
+.review-quick .rq-ico { font-size: 28px; line-height: 1.1; flex: 0 0 auto; }
+.review-quick .rq-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.review-quick .rq-label { font-family: var(--font-title); font-size: 18px; color: #9A3412; line-height: 1.25; }
+.review-quick .rq-sub { font-size: 11.5px; font-weight: 800; color: #7C3A1D; line-height: 1.35; word-break: keep-all; }
+.review-quick .rq-go { flex: 0 0 auto; font-size: 15px; color: #9A3412; font-weight: 900; }
+
 /* ------------------------------------------------ 좁은 화면 보정 */
 @media (max-width: 370px) {
   .main { padding-left: 11px; padding-right: 11px; }
@@ -917,6 +1002,9 @@ img, canvas { max-width: 100%; }
   .cal-cell .cal-tag { font-size: 9px; }
   .att-btn { font-size: 13.5px; }
   .gc-title { font-size: 18.5px; }
+  .tui-sum-grid { gap: 5px; }
+  .tui-tile .tt-num { font-size: 16.5px; }
+  .tui-fields { grid-template-columns: 1fr; }
 }
 
 @media (min-width: 600px) {

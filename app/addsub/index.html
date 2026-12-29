@@ -460,6 +460,7 @@ button{ font:inherit; color:inherit; margin:0; }
 </div>
 
 <script src="../student.js"></script>
+<script src="../js/v3-lib.js"></script>
 <script src="../js/game-bridge.js"></script>
 <script>
 (function(){
@@ -1010,6 +1011,8 @@ function onChoice(btn, value, idx, color){
   if (value === q.answer){
     /* 정답! 팡! */
     btn.classList.add('correct');
+    /* v3 — 오답 노트에서 이 문제를 맞혔으면 '오답 졸업' 처리 */
+    if (window.GW3) GW3.removeWrongNote(STUDENT, 'addsub:' + q.key);
     state.score++;
     state.correct++;
     state.combo++;
@@ -1040,6 +1043,7 @@ function onChoice(btn, value, idx, color){
     /* 아쉬워요 — 부드럽게 정답 보여 주기 */
     btn.classList.add('wrong');
     state.wrong++;
+    recordWrongNote(q);
     state.combo = 0;
     updateComboPill(false);
     all.forEach(function(el){
@@ -1058,6 +1062,30 @@ function onChoice(btn, value, idx, color){
       if (state.running) nextQuestion();
     }, 1250);
   }
+}
+
+/* ---------- v3: 틀린 문제를 오답 노트(gw_wrong_notes_<학생>)에 기록 ---------- */
+function wrongHintFor(q){
+  var a = q.a, b = q.b, ans = q.answer;
+  if (q.op === '+'){
+    if (a < 10 && b < 10){
+      var need = 10 - a;
+      if (need > 0 && b >= need) return '10을 만들어 보세요! ' + a + ' + ' + need + ' = 10, 남은 ' + (b - need) + '을 더하면 ' + ans + '이에요.';
+      return a + '부터 ' + b + '만큼 더 세어 보면 ' + ans + '이에요.';
+    }
+    return '한 자리끼리 먼저 더하고, 10이 넘으면 십의 자리에 1을 올려요.';
+  }
+  if (b < 10 && (a % 10) >= b) return a + '에서 ' + b + '만큼 거꾸로 세어 보세요. ' + a + ' − ' + b + ' = ' + ans;
+  if (a % 10 > 0) return '10을 기준으로 나눠 빼 보세요: ' + a + ' − ' + (a % 10) + ' = ' + (a - (a % 10)) + ', 여기서 ' + (b - (a % 10)) + '을 더 빼면 ' + ans + '이에요.';
+  return a + '에서 ' + b + '만큼 거꾸로 세어 보면 ' + ans + '이에요.';
+}
+function recordWrongNote(q){
+  if (!window.GW3 || !q) return;
+  GW3.addWrongNote(STUDENT, {
+    id: 'addsub:' + q.key, game: 'addsub', key: q.key,
+    label: '팡팡 덧셈·뺄셈 · Lv.' + state.level + ' ' + LEVELS[state.level].name,
+    prompt: q.text, answer: String(q.answer), hint: wrongHintFor(q)
+  });
 }
 
 /* ---------- 끝! 결과 ---------- */

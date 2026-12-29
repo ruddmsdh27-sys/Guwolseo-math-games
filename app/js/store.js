@@ -499,6 +499,101 @@
     };
   }
 
+  /* ---------------------------------------------------- v3: 수강료 · 숙제 (로컬 우선 + 클라우드 선택 연동)
+     · 로컬(localStorage)에 항상 먼저 저장한다 → 오프라인·SQL 미실행이어도 안전.
+     · 클라우드 모드에서 Supabase 에 public.tuition_payments / public.homework_logs
+       테이블이 있으면 자동으로 sync 하고, 없으면(404 · PGRST205 등) 조용히
+       기기 저장으로 폴백한다 (콘솔 에러 없음). */
+  var TUITION_KEY = 'gw_tuition_v1';
+  var HOMEWORK_KEY = 'gw_homework_v1';
+  var TUITION_METHODS = ['transfer', 'cash', 'card', 'other'];
+  var v3Cloud = { tuition: 'unknown', homework: 'unknown' }; /* unknown | cloud | local */
+
+  function v3ReadJson(key, fb) {
+    try {
+      var raw = window.localStorage.getItem(key);
+      if (raw === null || raw === '') return fb;
+      var v = JSON.parse(raw);
+      return (v === null || v === undefined) ? fb : v;
+    } catch (e) { return fb; }
+  }
+  function v3WriteJson(key, v) {
+    try { window.localStorage.setItem(key, JSON.stringify(v)); } catch (e) {}
+  }
+
+  function isMissingTableErr(err) {
+    if (!err) return false;
+    if (err.status === 404) return true;
+    var code = String(err.code || (err.body && err.body.code) || '');
+    if (code === 'PGRST205' || code === '42P01' || code === 'PGRST202') return true;
+    var msg = String((err.body && err.body.message) || err.message || '');
+    return /PGRST205|PGRST202|Could not find the table|relation .* does not exist|does not exist|schema cache/i.test(msg);
+  }
+
+  function readTuitionDb() {
+    var db = v3ReadJson(TUITION_KEY, null);
+    if (!db || typeof db !== 'object' || !db.items || typeof db.items !== 'object' || Array.isArray(db.items)) {
+      db = { version: 1, items: {}, defaults: {} };
+    }
+    if (!db.defaults || typeof db.defaults !== 'object' || Array.isArray(db.defaults)) db.defaults = {};
+    return db;
+  }
+  function writeTuitionDb(db) { v3WriteJson(TUITION_KEY, db); }
+  function mapTuition(r) {
+    return {
+      id: r.id || '',
+      studentId: r.student_id,
+      studentName: r.student_name || '',
+      yearMonth: r.year_month,
+      amount: clampInt(r.amount, 0, 10000000, 0),
+      status: r.status === 'paid' ? 'paid' : 'unpaid',
+      paidOn: r.paid_on || '',
+      method: TUITION_METHODS.indexOf(r.method) >= 0 ? r.method : '',
+      memo: String(r.memo || '').slice(0, 120),
+      updatedAt: r.updated_at || ''
+    };
+  }
+  function readTuitionLocal(ym) {
+    var db = readTuitionDb();
+    var out = [];
+    Object.keys(db.items).forEach(function (k) {
+      var r = db.items[k];
+      if (r && r.yearMonth === ym) out.push(clone(r));
+    });
+    return out;
+  }
+
+  /* 숙제 로컬 저장 모양은 v3-lib.js 의 GW3 와 같다: { version:1, records:{ 'studentId|date': {...} } } */
+  function readHomeworkLocalDb() {
+    var db = v3ReadJson(HOMEWORK_KEY, null);
+    if (!db || typeof db !== 'object' || !db.records || typeof db.records !== 'object' || Array.isArray(db.records)) {
+      db = { version: 1, records: {} };
+    }
+    return db;
+  }
+  function writeHomeworkLocalDb(db) { v3WriteJson(HOMEWORK_KEY, db); }
+  function mapHomework(r) {
+    return {
+      id: r.id || '',
+      studentId: r.student_id,
+      studentName: r.student_name || '',
+      date: r.hw_date,
+      done: r.done !== false,
+      coins: clampInt(r.coins_awarded, 0, 100000, 0),
+      note: String(r.note || '').slice(0, 120),
+      updatedAt: r.updated_at || ''
+    };
+  }
+  function readHomeworkLocal(date) {
+    var db = readHomeworkLocalDb();
+    var out = [];
+    Object.keys(db.records).forEach(function (k) {
+      var r = db.records[k];
+      if (r && r.done && r.date === date) out.push(clone(r));
+    });
+    return out;
+  }
+
   /* ---------------------------------------------------- 데모: 교사 인증 */
   function demoTeacherSession() {
     var on = false;
@@ -926,6 +1021,163 @@
           return res;
         });
     },
+
+    /* ---------- v3: 수강료 납부 (원장님 전용 · 로컬 우선 + 클라우드 선택) ---------- */
+    listTuition: function (ym) {
+      ym = String(ym || monthStr(new Date())).slice(0, 7);
+      var local = readTuitionLocal(ym);
+      if (!IS_CLOUD || v3Cloud.tuition === 'local') {
+        return Promise.resolve({ ok: true, source: 'local', records: local });
+      }
+      return rest('GET', '/rest/v1/tuition_payments?select=*&year_month=eq.' + encodeURIComponent(ym)).then(function (rows) {
+        v3Cloud.tuition = 'cloud';
+        var list = (rows || []).map(mapTuition);
+        /* 클라우드에서 받은 이번 달 기록을 기기 캐시에도 반영 */
+        var db = readTuitionDb();
+        Object.keys(db.items).forEach(function (k) { if (db.items[k] && db.items[k].yearMonth === ym) delete db.items[k]; });
+        list.forEach(function (r) { db.items[r.studentId + '|' + ym] = r; });
+        writeTuitionDb(db);
+        return { ok: true, source: 'cloud', records: list };
+      }).catch(function (err) {
+        if (isMissingTableErr(err)) v3Cloud.tuition = 'local';
+        return { ok: true, source: 'local', records: local, fallback: true, error: (err && err.message) || '' };
+      });
+    },
+
+    saveTuition: function (rec) {
+      if (!rec || !rec.studentId) return Promise.reject(new Error('학생을 먼저 골라 주세요.'));
+      var clean = {
+        id: rec.id || '',
+        studentId: String(rec.studentId),
+        studentName: String(rec.studentName || '').slice(0, 30),
+        yearMonth: String(rec.yearMonth || monthStr(new Date())).slice(0, 7),
+        amount: clampInt(rec.amount, 0, 10000000, 0),
+        status: rec.status === 'paid' ? 'paid' : 'unpaid',
+        paidOn: rec.status === 'paid' ? String(rec.paidOn || '').slice(0, 10) : '',
+        method: TUITION_METHODS.indexOf(rec.method) >= 0 ? rec.method : '',
+        memo: String(rec.memo || '').slice(0, 120),
+        updatedAt: nowIso()
+      };
+      var db = readTuitionDb();
+      db.items[clean.studentId + '|' + clean.yearMonth] = clone(clean);
+      if (clean.amount > 0) db.defaults[clean.studentId] = { amount: clean.amount, method: clean.method || 'transfer' };
+      writeTuitionDb(db);
+      if (!IS_CLOUD || v3Cloud.tuition === 'local') return Promise.resolve({ ok: true, source: 'local', record: clean, fallback: IS_CLOUD });
+      return rest('POST', '/rest/v1/tuition_payments?on_conflict=student_id,year_month', {
+        student_id: clean.studentId, year_month: clean.yearMonth, amount: clean.amount,
+        status: clean.status, paid_on: clean.paidOn || null, method: clean.method,
+        memo: clean.memo, updated_at: nowIso()
+      }, 'resolution=merge-duplicates,return=representation').then(function (rows) {
+        v3Cloud.tuition = 'cloud';
+        return { ok: true, source: 'cloud', record: rows && rows[0] ? mapTuition(rows[0]) : clean };
+      }).catch(function (err) {
+        if (isMissingTableErr(err)) { v3Cloud.tuition = 'local'; return { ok: true, source: 'local', record: clean, fallback: true }; }
+        return { ok: false, source: 'local', record: clean, error: (err && err.message) || 'save_failed' };
+      });
+    },
+
+    getTuitionDefault: function (studentId) {
+      var db = readTuitionDb();
+      var d = db.defaults[String(studentId)];
+      return (d && typeof d === 'object') ? { amount: clampInt(d.amount, 0, 10000000, 0), method: TUITION_METHODS.indexOf(d.method) >= 0 ? d.method : '' } : null;
+    },
+
+    /* ---------- v3: 숙제 완료 기록 (+30🪙) ---------- */
+    listHomework: function (date) {
+      date = String(date || todayStr()).slice(0, 10);
+      var local = readHomeworkLocal(date);
+      if (!IS_CLOUD || v3Cloud.homework === 'local') {
+        return Promise.resolve({ ok: true, source: 'local', records: local });
+      }
+      return rest('GET', '/rest/v1/homework_logs?select=*&hw_date=eq.' + date).then(function (rows) {
+        v3Cloud.homework = 'cloud';
+        var list = (rows || []).map(mapHomework);
+        var db = readHomeworkLocalDb();
+        Object.keys(db.records).forEach(function (k) { if (db.records[k] && db.records[k].date === date) delete db.records[k]; });
+        list.forEach(function (r) { db.records[r.studentId + '|' + date] = r; });
+        writeHomeworkLocalDb(db);
+        return { ok: true, source: 'cloud', records: list };
+      }).catch(function (err) {
+        if (isMissingTableErr(err)) v3Cloud.homework = 'local';
+        return { ok: true, source: 'local', records: local, fallback: true, error: (err && err.message) || '' };
+      });
+    },
+
+    saveHomework: function (rec) {
+      if (!rec || !rec.studentId) return Promise.reject(new Error('학생을 먼저 골라 주세요.'));
+      var clean = {
+        id: rec.id || '',
+        studentId: String(rec.studentId),
+        studentName: String(rec.studentName || '').slice(0, 30),
+        date: String(rec.date || todayStr()).slice(0, 10),
+        done: rec.done !== false,
+        coins: clampInt(rec.coins, 0, 100000, 0),
+        note: String(rec.note || '').slice(0, 120),
+        updatedAt: nowIso()
+      };
+      var db = readHomeworkLocalDb();
+      var k = clean.studentId + '|' + clean.date;
+      if (clean.done) db.records[k] = clone(clean); else delete db.records[k];
+      writeHomeworkLocalDb(db);
+      if (!IS_CLOUD || v3Cloud.homework === 'local') return Promise.resolve({ ok: true, source: 'local', record: clean, fallback: IS_CLOUD });
+      if (!clean.done) {
+        return rest('DELETE', '/rest/v1/homework_logs?student_id=eq.' + encodeURIComponent(clean.studentId) + '&hw_date=eq.' + clean.date, undefined, 'return=minimal')
+          .then(function () { return { ok: true, source: 'cloud', record: clean }; })
+          .catch(function (err) {
+            if (isMissingTableErr(err)) { v3Cloud.homework = 'local'; return { ok: true, source: 'local', record: clean, fallback: true }; }
+            return { ok: false, source: 'local', record: clean, error: (err && err.message) || 'save_failed' };
+          });
+      }
+      return rest('POST', '/rest/v1/homework_logs?on_conflict=student_id,hw_date', {
+        student_id: clean.studentId, hw_date: clean.date, done: true, coins_awarded: clean.coins,
+        note: clean.note, updated_at: nowIso()
+      }, 'resolution=merge-duplicates,return=representation').then(function (rows) {
+        v3Cloud.homework = 'cloud';
+        return { ok: true, source: 'cloud', record: rows && rows[0] ? mapHomework(rows[0]) : clean };
+      }).catch(function (err) {
+        if (isMissingTableErr(err)) { v3Cloud.homework = 'local'; return { ok: true, source: 'local', record: clean, fallback: true }; }
+        return { ok: false, source: 'local', record: clean, error: (err && err.message) || 'save_failed' };
+      });
+    },
+
+    /* 학부모·학생: 오늘 숙제 보상 배지용 확인 (없는 RPC 면 null → 기기 기록으로 폴백) */
+    getHomeworkStatus: function (name, code, date) {
+      var n = String(name || '').trim();
+      var c = normCode(code);
+      date = String(date || todayStr()).slice(0, 10);
+      if (!IS_CLOUD || !/^[A-Z0-9]{6}$/.test(c)) {
+        var hit = null;
+        var ldb = readHomeworkLocalDb();
+        Object.keys(ldb.records).forEach(function (k) {
+          var r = ldb.records[k];
+          if (r && r.done && r.date === date && normName(r.studentName) === normName(n)) hit = r;
+        });
+        return Promise.resolve({ ok: true, date: date, done: !!hit, coins: hit ? (hit.coins || 30) : 0, source: 'local' });
+      }
+      return anonRpc('get_homework_status', { p_name: n, p_code: c, p_date: date }).then(function (res) {
+        if (!res || typeof res !== 'object') return null;
+        return res;
+      }).catch(function () { return null; });
+    },
+
+    /* 숙제 보상 코인을 클라우드 game_progress(addsub)에도 반영한다 (실패해도 조용히 무시) */
+    grantHomeworkCoins: function (student, amount) {
+      amount = Math.round(Number(amount) || 0);
+      if (!IS_CLOUD || !student || !student.name || !student.code || !amount) return Promise.resolve({ ok: false, skipped: true });
+      return Store.getGameProgress(student.name, student.code).then(function (res) {
+        if (!res || !res.ok) return { ok: false };
+        var prog = res.progress || {};
+        var cur = prog.addsub;
+        if (!cur && amount < 0) return { ok: true, skipped: true };
+        var nextCoins = Math.max(0, ((cur && Number(cur.coins)) || 0) + amount);
+        return Store.saveGameProgress(student.name, student.code, 'addsub', {
+          coins: nextCoins,
+          best_by_mode: (cur && cur.best_by_mode) || {}
+        }).then(function (r) { return r || { ok: false }; });
+      }).catch(function () { return { ok: false }; });
+    },
+
+    v3Status: function () { return { tuition: v3Cloud.tuition, homework: v3Cloud.homework }; },
 
     /* 데모 모드 전용 도우미 */
     demoReset: demoReset,
