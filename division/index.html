@@ -1,0 +1,2475 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#3B1D8F">
+<title>구월서 나눗셈 성 구출 대작전</title>
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<link rel="icon" type="image/png" href="../icons/icon-96.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="구월서 공부방">
+<style>
+@font-face{ font-family:'Jua'; font-style:normal; font-weight:400; font-display:swap; src:url('../fonts/Jua-Regular.woff2') format('woff2'); }
+
+/* =========================================================
+   「구월서 나눗셈 성 구출 대작전」 — 4학년 나눗셈 RPG
+   · 5개 스테이지: 몬스터 2마리 → 스테이지 보스 → 다음 스테이지
+   · Stage 5 최종 보스 드래곤 대왕 격파 → 공주 구출 엔딩
+   · 저장 키: div_<이름>_coins / _best_stage / _clears / _hero / _bgm
+   · 배경음악·효과음: Web Audio API 자체 합성 (외부 오디오 0)
+   ========================================================= */
+:root{
+  --ink:#241B4A;
+  --ink2:#5B5680;
+  --navy:#2E1065;
+  --purple:#6D28D9;
+  --purple-deep:#4C1D95;
+  --pink:#DB2777;
+  --gold:#FFD43B;
+  --gold-deep:#B45309;
+  --coral:#FF7A59;
+  --mint:#10B981;
+  --line:#DCD4F5;
+  --paper:#FFFDF8;
+  --tb-h:56px;
+  --app-max:520px;
+  --shadow:0 5px 0 #D9CEF2, 0 10px 20px rgba(40,20,90,.14);
+}
+*{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+[hidden]{ display:none !important; }
+html, body{ margin:0; padding:0; }
+html{ background:#EDE7FF; -webkit-text-size-adjust:100%; }
+body{
+  font-family:'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Noto Sans CJK KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif;
+  color:var(--ink);
+  background:
+    radial-gradient(circle at 12% 4%, rgba(251,207,232,.55), transparent 34%),
+    radial-gradient(circle at 92% 6%, rgba(191,219,254,.6), transparent 32%),
+    linear-gradient(180deg,#F3EEFF 0%, #FBF8FF 46%, #EEF6FF 100%);
+  background-attachment:fixed;
+  min-height:100vh;
+  min-height:100dvh;
+  overflow-x:hidden;
+  overscroll-behavior-y:none;
+  touch-action:manipulation;
+  line-height:1.4;
+  -webkit-font-smoothing:antialiased;
+}
+button{ font:inherit; color:inherit; margin:0; border:0; background:none; cursor:pointer; touch-action:manipulation; }
+a{ color:inherit; text-decoration:none; }
+
+/* ---------- 상단 바 ---------- */
+#topbar{
+  position:fixed; top:0; left:50%; transform:translateX(-50%);
+  width:100%; max-width:var(--app-max); z-index:40;
+  padding-top:env(safe-area-inset-top);
+  background:rgba(255,255,255,.94);
+  -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
+  border-bottom:2px solid #E2DAF8;
+}
+.tb-inner{ height:var(--tb-h); display:flex; align-items:center; gap:5px; padding:0 8px 0 8px; }
+.tb-btn{
+  min-width:42px; height:42px; padding:0 6px; border-radius:14px;
+  border:2px solid var(--line); background:#F6F1FF; color:var(--navy); font-size:17px;
+  display:inline-flex; align-items:center; justify-content:center;
+  cursor:pointer; text-decoration:none; flex:0 0 auto;
+}
+.tb-btn:active{ transform:translateY(1px); }
+.tb-title{
+  display:flex; align-items:center; gap:4px; min-width:0; flex:1 1 auto;
+  font-family:'Jua', 'Pretendard', sans-serif; font-size:clamp(13px, 3.7vw, 17px); color:var(--navy);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-left:2px;
+}
+.tb-title .tb-mark{ font-size:17px; flex:0 0 auto; }
+.tb-chips{ display:flex; align-items:center; gap:5px; flex:0 0 auto; }
+.tb-chip{
+  display:flex; align-items:center; gap:3px; height:36px; padding:0 8px;
+  border-radius:999px; font-family:'Jua', 'Pretendard', sans-serif; font-size:15px; line-height:1;
+  white-space:nowrap;
+}
+.tb-chip.coin{ background:#FFF4CC; border:2px solid #EBC34D; color:#6B4A00; }
+.tb-chip.coin.pop{ animation:bump .25s ease; }
+@keyframes bump{ 0%{ transform:scale(1); } 45%{ transform:scale(1.18); } 100%{ transform:scale(1); } }
+.bgm-btn{ gap:3px; font-family:'Jua', 'Pretendard', sans-serif; font-size:12.5px; color:#4C1D95; white-space:nowrap; padding:0 8px; }
+.bgm-btn.off{ background:#EEEAF5; color:#8B84AD; border-color:#D9D2E8; }
+
+/* ---------- 본문 ---------- */
+#app{
+  width:100%; max-width:var(--app-max); margin:0 auto; min-width:0;
+  padding: calc(var(--tb-h) + env(safe-area-inset-top) + 10px) 12px calc(28px + env(safe-area-inset-bottom));
+}
+.screen{ animation:screenIn .2s ease both; }
+@keyframes screenIn{ from{ opacity:0; transform:translateY(6px); } to{ opacity:1; transform:none; } }
+
+/* ---------- 학생 바 ---------- */
+.student-bar{
+  width:100%; display:flex; align-items:center; gap:8px;
+  background:#fff; border:2px solid var(--line); border-radius:16px;
+  padding:6px 12px; min-height:46px; margin-bottom:10px;
+  box-shadow:0 3px 0 var(--line); cursor:pointer; text-align:left;
+}
+.student-bar:active{ transform:translateY(2px); box-shadow:0 1px 0 var(--line); }
+.student-bar .sb-ico{ font-size:18px; flex:0 0 auto; }
+.student-bar .sb-label{ font-size:12px; font-weight:800; color:#6B6194; white-space:nowrap; }
+.student-bar .sb-name{ font-family:'Jua', sans-serif; font-weight:400; font-size:17px; color:var(--purple-deep); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.student-bar .sb-change{ margin-left:auto; font-size:12.5px; font-weight:800; color:#C2410C; white-space:nowrap; }
+
+/* ---------- 공용 버튼 ---------- */
+.btn{
+  width:100%; min-height:54px; padding:6px 14px; border-radius:18px;
+  font-family:'Jua', 'Pretendard', sans-serif; font-weight:400; font-size:19px;
+  display:flex; align-items:center; justify-content:center; gap:6px;
+  cursor:pointer; text-align:center; line-height:1.2;
+}
+.btn:active{ transform:translateY(3px); box-shadow:none !important; }
+.btn-gold{ background:linear-gradient(180deg, #FFE066, #FFB703); color:#5B3A00; box-shadow:0 5px 0 #C47F00; }
+.btn-purple{ background:linear-gradient(180deg, #8B5CF6, #6D28D9); color:#fff; box-shadow:0 5px 0 #4C1D95; }
+.btn-soft{ background:#fff; color:var(--purple-deep); border:2px solid var(--line); box-shadow:0 4px 0 var(--line); }
+.btn-map-mini{ margin-top:10px; min-height:44px; font-size:15px; }
+
+/* ---------- 타이틀 ---------- */
+.title-hero{ text-align:center; padding:0 0 2px; }
+.title-art{ width:150px; margin:0 auto 2px; }
+.title-art svg{ width:100%; height:auto; display:block; }
+.title-h1{
+  font-family:'Jua', 'Pretendard', sans-serif; font-weight:400;
+  font-size:clamp(27px, 8vw, 33px); line-height:1.14; color:#3B1D8F; margin:0 0 4px;
+  letter-spacing:-.3px; text-shadow:0 2px 0 #E9DDFF;
+}
+.title-sub{ margin:0; font-size:13px; font-weight:800; color:#5B4C8C; line-height:1.45; word-break:keep-all; }
+.my-strip{ display:flex; gap:7px; justify-content:center; flex-wrap:wrap; margin:12px 0 4px; }
+.my-pill{
+  display:inline-flex; align-items:center; gap:5px;
+  background:#fff; border:2px solid var(--line); border-radius:999px;
+  padding:6px 12px; font-size:12.5px; font-weight:800; color:#4B4570;
+  box-shadow:0 3px 0 var(--line); white-space:nowrap;
+}
+.my-pill b{ font-family:'Jua', sans-serif; font-weight:400; font-size:17px; color:var(--purple-deep); }
+.pick-title{ font-family:'Jua', 'Pretendard', sans-serif; font-weight:400; font-size:20px; color:#3B1D8F; text-align:center; margin:14px 0 8px; }
+.hero-cards{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.hero-card{
+  position:relative; display:flex; flex-direction:column; align-items:center; gap:3px;
+  padding:10px 6px 9px; border-radius:22px; background:#fff;
+  border:3px solid var(--line); box-shadow:0 5px 0 var(--line);
+  transition:transform .08s ease, box-shadow .08s ease, border-color .12s ease;
+  cursor:pointer; min-width:0;
+}
+.hero-card:active{ transform:translateY(2px); }
+.hero-card .hc-art{ width:100%; max-width:116px; }
+.hero-card .hc-art svg{ width:100%; height:auto; display:block; }
+.hero-card .hc-name{ font-family:'Jua', 'Pretendard', sans-serif; font-size:17px; color:#3B1D8F; }
+.hero-card .hc-desc{ font-size:10.5px; font-weight:800; color:#6B6194; text-align:center; line-height:1.3; }
+.hero-card .hc-check{
+  position:absolute; top:-10px; right:-6px; display:none; align-items:center;
+  min-height:25px; padding:0 9px; border-radius:999px; background:#16A34A; color:#fff;
+  font-size:11.5px; font-weight:900; box-shadow:0 2px 0 #166534; white-space:nowrap; z-index:2;
+}
+.hero-card.selected{
+  border-color:#F59E0B; background:linear-gradient(180deg,#FFFDF3,#FFF3D6);
+  box-shadow:0 5px 0 #D99A06, 0 0 0 4px rgba(253,224,71,.42);
+}
+.hero-card.selected .hc-check{ display:inline-flex; }
+.hero-card.shake{ animation:cardShake .4s ease; }
+@keyframes cardShake{ 0%,100%{ transform:none; } 25%{ transform:translateX(-5px) rotate(-2deg); } 50%{ transform:translateX(5px) rotate(2deg); } 75%{ transform:translateX(-3px); } }
+.pick-msg{ margin:8px 0 0; text-align:center; font-size:13px; font-weight:900; color:#DC2626; animation:msgPulse .5s ease; }
+@keyframes msgPulse{ 0%{ transform:scale(.85); opacity:0; } 100%{ transform:scale(1); opacity:1; } }
+.title-actions{ margin-top:12px; }
+.guide{
+  display:flex; gap:8px; align-items:flex-start; margin-top:12px;
+  background:#fff; border:2px solid var(--line); border-radius:16px; padding:10px 12px;
+  font-size:12.5px; font-weight:700; color:#4B4570; line-height:1.5;
+}
+.guide b{ color:#5B21B6; }
+.guide .g-ico{ font-size:17px; flex:0 0 auto; }
+.foot-note{ margin:10px 0 0; text-align:center; font-size:11.5px; font-weight:700; color:#7B74A0; }
+
+/* ---------- 스테이지 지도 ---------- */
+.map-head{
+  display:flex; align-items:center; gap:10px;
+  background:#fff; border:2px solid var(--line); border-radius:20px;
+  padding:8px 12px; box-shadow:var(--shadow);
+}
+.mh-art{ width:66px; flex:0 0 auto; }
+.mh-art svg{ width:100%; height:auto; display:block; }
+.mh-text{ display:flex; flex-direction:column; gap:1px; min-width:0; }
+.mh-text b{ font-family:'Jua', sans-serif; font-weight:400; font-size:19px; color:#3B1D8F; }
+.mh-text span{ font-size:12.5px; font-weight:800; color:#6B6194; }
+.map-title{ font-family:'Jua', 'Pretendard', sans-serif; font-weight:400; font-size:21px; color:#3B1D8F; margin:14px 2px 2px; }
+.stage-list{ display:flex; flex-direction:column; gap:10px; margin:8px 0 12px; }
+.stage-card{
+  display:flex; align-items:center; gap:10px; width:100%; text-align:left;
+  background:#fff; border:3px solid var(--line); border-radius:20px;
+  padding:9px 11px; box-shadow:0 5px 0 var(--line); min-width:0;
+  transition:transform .07s ease;
+}
+.stage-card:active{ transform:translateY(2px); }
+.stage-card.cleared{ border-color:#F5C95B; background:linear-gradient(180deg,#FFFDF4,#FFF7DE); box-shadow:0 5px 0 #E3B13A; }
+.stage-card.locked{ opacity:.55; cursor:default; box-shadow:0 5px 0 var(--line); }
+.stage-card.locked:active{ transform:none; }
+.sc-art{
+  flex:0 0 66px; width:66px; height:66px; border-radius:16px; overflow:hidden;
+  background:linear-gradient(160deg,#EDE9FE,#C4B5FD);
+  display:flex; align-items:center; justify-content:center;
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.6);
+}
+.stage-card.s1 .sc-art{ background:linear-gradient(160deg,#D9FBE3,#86EFAC); }
+.stage-card.s2 .sc-art{ background:linear-gradient(160deg,#E0F2FE,#7DD3FC); }
+.stage-card.s3 .sc-art{ background:linear-gradient(160deg,#E2E8F0,#94A3B8); }
+.stage-card.s4 .sc-art{ background:linear-gradient(160deg,#FFEDD5,#FB923C); }
+.stage-card.s5 .sc-art{ background:linear-gradient(160deg,#EDE9FE,#A78BFA); }
+.sc-art svg{ width:82%; height:82%; display:block; }
+.sc-info{ min-width:0; flex:1 1 auto; display:flex; flex-direction:column; gap:2px; }
+.sc-info b{ font-family:'Jua', sans-serif; font-weight:400; font-size:17.5px; color:#312E81; line-height:1.15; display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
+.sc-num{ font-size:10.5px; font-weight:900; color:#fff; background:var(--purple); border-radius:7px; padding:2px 6px; letter-spacing:.03em; }
+.stage-card.cleared .sc-num{ background:#D97706; }
+.sc-info small{ font-size:11.5px; font-weight:800; color:#6B6194; line-height:1.35; }
+.sc-status{ font-size:11.5px; font-weight:900; color:#7C3AED; }
+.stage-card.cleared .sc-status{ color:#B45309; }
+.stage-card.locked .sc-status{ color:#8B84AD; }
+.sc-go{ flex:0 0 auto; font-size:20px; color:#7C3AED; font-family:'Jua', sans-serif; }
+
+/* ---------- 전투 HUD ---------- */
+.battle-hud{ display:flex; align-items:center; gap:6px; flex-wrap:nowrap; }
+.bh-stage{ display:flex; align-items:center; gap:5px; min-width:0; flex:1 1 auto; }
+.st-tag{ background:var(--purple); color:#fff; font-family:'Jua', sans-serif; font-size:11.5px; padding:3px 7px; border-radius:8px; white-space:nowrap; flex:0 0 auto; }
+.bh-stage b{ font-family:'Jua', sans-serif; font-weight:400; font-size:15px; color:#312E81; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.hearts{ display:flex; gap:1px; font-size:18px; flex:0 0 auto; }
+.heart{ display:inline-block; line-height:1; }
+.heart.lost{ filter:grayscale(1); opacity:.32; transform:scale(.84); }
+.heart.pop{ animation:heartPop .55s ease; }
+@keyframes heartPop{ 0%{ transform:scale(1.4); } 40%{ transform:scale(.7) rotate(-14deg); } 100%{ transform:scale(1); } }
+.hud-combo{ font-family:'Jua', sans-serif; font-size:13px; padding:4px 8px; border-radius:999px; background:#EEF2FF; color:#4338CA; white-space:nowrap; flex:0 0 auto; }
+.hud-combo.on{ background:#FFF1C2; color:#92400E; }
+.hud-combo.hot{ background:#FFE0E0; color:#B91C1C; }
+.hud-combo.bump{ animation:bump .25s ease; }
+
+.progress-row{ display:flex; gap:5px; align-items:center; margin-top:7px; }
+.ptok{
+  flex:1 1 0; min-width:0; min-height:24px; border-radius:999px; border:2px solid var(--line); background:#fff;
+  font-size:10.5px; font-weight:900; color:#8B84AD; display:flex; align-items:center; justify-content:center; gap:2px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 4px;
+}
+.ptok.done{ background:#DCFCE7; border-color:#86EFAC; color:#166534; }
+.ptok.now{ background:#EDE9FE; border-color:#A78BFA; color:#5B21B6; }
+.ptok.boss.done{ background:#FDE68A; border-color:#F59E0B; color:#78350F; }
+.ptok.boss.now{ background:#FEF3C7; border-color:#F59E0B; color:#92400E; }
+
+.enemy-bar{ display:flex; align-items:center; gap:6px; margin-top:7px; min-height:30px; }
+.eb-badge{
+  background:linear-gradient(180deg,#FFE066,#F59E0B); color:#5B2B00;
+  font-family:'Jua', sans-serif; font-size:11px; padding:3px 8px; border-radius:999px;
+  box-shadow:0 2px 0 #B45309; white-space:nowrap; flex:0 0 auto;
+}
+.eb-name{ font-family:'Jua', sans-serif; font-weight:400; font-size:16px; color:#312E81; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.hp-pips{ display:flex; gap:3px; margin-left:auto; flex:0 0 auto; }
+.hp-pip{ width:15px; height:11px; border-radius:4px; background:#E5E1F3; border:1.5px solid #C9C2E6; transition:background .15s, transform .15s; }
+.hp-pip.on{ background:linear-gradient(180deg,#FF7A7A,#DC2626); border-color:#991B1B; }
+.hp-pip.pop{ animation:bump .3s ease; }
+.hp-count{ font-family:'Jua', sans-serif; font-size:13px; color:#6B5A8E; min-width:24px; text-align:right; flex:0 0 auto; }
+.boss-mode .hp-pip{ width:19px; height:13px; }
+.boss-mode .hp-pip.on{ background:linear-gradient(180deg,#FFE066,#F59E0B); border-color:#B45309; }
+.boss-mode .eb-name{ color:#92400E; }
+
+/* ---------- 전투 장면 ---------- */
+.scene{
+  position:relative; height:222px; margin-top:7px;
+  border-radius:22px; overflow:hidden; border:3px solid #D8CFF3;
+  background:#CFE8FF;
+  box-shadow:inset 0 -8px 16px rgba(30,20,80,.14);
+  isolation:isolate;
+}
+.scene.boss-mode{ border-color:#F59E0B; box-shadow:0 0 0 3px rgba(245,158,11,.3), inset 0 -8px 18px rgba(120,20,10,.28); }
+.scene-bg{ position:absolute; inset:0; }
+.scene-bg svg{ width:100%; height:100%; display:block; }
+.boss-flag{
+  position:absolute; top:8px; left:8px; z-index:6; display:inline-flex; align-items:center; gap:4px;
+  background:linear-gradient(180deg,#FFE066,#F59E0B); color:#5B2B00; border-radius:999px;
+  padding:4px 10px; font-family:'Jua', sans-serif; font-size:12px; box-shadow:0 3px 0 #B45309; white-space:nowrap;
+}
+.boss-flag b{ font-weight:400; }
+.hero-slot{ position:absolute; left:4%; bottom:2px; width:36%; max-width:122px; z-index:3; display:flex; justify-content:center; }
+.hero-slot svg{ width:100%; height:auto; display:block; filter:drop-shadow(0 4px 0 rgba(20,10,60,.22)); }
+.enemy-slot{ position:absolute; right:2%; bottom:4px; width:46%; max-width:158px; z-index:3; display:flex; justify-content:center; }
+.enemy-slot svg{ width:100%; height:auto; display:block; filter:drop-shadow(0 4px 0 rgba(20,10,60,.25)); }
+.boss-mode .enemy-slot{ width:57%; max-width:222px; right:0; bottom:2px; }
+.fx-layer{ position:absolute; inset:0; z-index:5; pointer-events:none; overflow:hidden; }
+
+.hero-wrap{ width:100%; animation:heroIdle 1.7s ease-in-out infinite alternate; transform-origin:50% 100%; }
+@keyframes heroIdle{ from{ transform:translateY(0); } to{ transform:translateY(-4px); } }
+.hero-wrap.attack{ animation:heroAttack .55s ease; }
+@keyframes heroAttack{
+  0%{ transform:translateX(0); }
+  32%{ transform:translateX(52px) rotate(-8deg) scale(1.05); }
+  48%{ transform:translateX(62px) rotate(8deg) scale(1.06); }
+  62%{ transform:translateX(40px) rotate(-2deg); }
+  100%{ transform:translateX(0); }
+}
+.hero-wrap.hurt{ animation:heroHurt .6s ease; }
+@keyframes heroHurt{
+  0%,100%{ transform:none; filter:none; }
+  15%{ transform:translateX(-10px) rotate(-7deg); filter:drop-shadow(0 0 12px #FF4D4D) brightness(1.5); }
+  35%{ transform:translateX(8px) rotate(6deg); filter:drop-shadow(0 0 8px #FF4D4D) brightness(1.2); }
+  55%{ transform:translateX(-5px) rotate(-3deg); }
+  75%{ transform:translateX(3px); }
+}
+.hero-wrap.victory{ animation:heroVictory .7s ease infinite; }
+@keyframes heroVictory{ 0%,100%{ transform:translateY(0) rotate(0); } 45%{ transform:translateY(-16px) rotate(-4deg); } }
+
+.enemy-wrap{ width:100%; animation:enemyIdle 1.5s ease-in-out infinite alternate; transform-origin:50% 100%; }
+@keyframes enemyIdle{ from{ transform:translateY(0) scale(1); } to{ transform:translateY(-3px) scale(1.02); } }
+.enemy-wrap.hit{ animation:enemyHit .45s ease; }
+@keyframes enemyHit{
+  0%{ transform:translateX(0); }
+  20%{ transform:translateX(-14px) rotate(-4deg); filter:brightness(2.2) saturate(.4); }
+  40%{ transform:translateX(12px) rotate(4deg); filter:brightness(1.4); }
+  60%{ transform:translateX(-8px) rotate(-2deg); }
+  100%{ transform:translateX(0); }
+}
+.enemy-wrap.attack{ animation:enemyAttack .55s ease; }
+@keyframes enemyAttack{
+  0%{ transform:translateX(0); }
+  35%{ transform:translateX(-46px) scale(1.09) rotate(3deg); }
+  52%{ transform:translateX(-56px) scale(1.1) rotate(-3deg); }
+  100%{ transform:translateX(0); }
+}
+.enemy-wrap.dead{ animation:enemyDead .65s ease forwards; }
+@keyframes enemyDead{
+  0%{ transform:scale(1); opacity:1; }
+  25%{ transform:scale(1.16) rotate(-6deg); filter:brightness(2.6); opacity:1; }
+  100%{ transform:scale(.15) translateY(36px) rotate(24deg); opacity:0; }
+}
+.enemy-wrap.enter{ animation:enemyEnter .65s cubic-bezier(.2,1.35,.4,1) both; }
+@keyframes enemyEnter{ from{ transform:translateY(-30px) scale(.2); opacity:0; } to{ transform:translateY(0) scale(1); opacity:1; } }
+
+.red-flash{ position:absolute; inset:0; z-index:8; background:#DC2626; pointer-events:none; animation:redFlash 1.15s ease forwards; }
+@keyframes redFlash{ 0%{ opacity:0; } 12%{ opacity:.74; } 32%{ opacity:.15; } 46%{ opacity:.58; } 70%{ opacity:.12; } 100%{ opacity:0; } }
+.boss-warning{
+  position:absolute; inset:0; z-index:9; display:flex; align-items:center; justify-content:center;
+  background:radial-gradient(circle, rgba(220,38,38,.38), rgba(90,8,8,.66));
+  animation:bossWarnFade 1.5s ease both;
+}
+@keyframes bossWarnFade{ 0%{ opacity:0; } 10%{ opacity:1; } 82%{ opacity:1; } 100%{ opacity:0; } }
+.bw-box{ text-align:center; animation:bwPop .55s cubic-bezier(.2,1.6,.4,1) both; padding:0 8px; }
+.bw-title{
+  font-family:'Jua', 'Pretendard', sans-serif; font-size:clamp(29px, 8.8vw, 40px); line-height:1.1;
+  color:#FFF7C2; -webkit-text-stroke:2px #991B1B; text-shadow:0 5px 0 rgba(0,0,0,.38); letter-spacing:1px; white-space:nowrap;
+}
+.bw-name{ margin-top:6px; font-family:'Jua', sans-serif; font-size:18px; color:#fff; text-shadow:0 2px 0 rgba(0,0,0,.45); }
+@keyframes bwPop{ 0%{ transform:scale(.25) rotate(-8deg); opacity:0; } 60%{ transform:scale(1.18) rotate(2deg); opacity:1; } 100%{ transform:scale(1) rotate(0); } }
+
+.fx-float{
+  position:absolute; font-family:'Jua', sans-serif; font-weight:400; white-space:nowrap;
+  animation:fxFloat .95s ease-out forwards; text-shadow:0 2px 0 rgba(0,0,0,.28); pointer-events:none;
+}
+@keyframes fxFloat{ 0%{ transform:translate(-50%, 0) scale(.5); opacity:0; } 22%{ transform:translate(-50%, -12px) scale(1.18); opacity:1; } 100%{ transform:translate(-50%, -56px) scale(1); opacity:0; } }
+.fx-banner{
+  position:absolute; left:50%; top:32%; transform:translate(-50%,-50%);
+  font-family:'Jua', sans-serif; font-size:clamp(24px, 7.2vw, 31px); color:#FFF6C2;
+  -webkit-text-stroke:1.6px #B45309; text-shadow:0 4px 0 rgba(0,0,0,.28);
+  animation:fxBanner .95s ease both; white-space:nowrap; pointer-events:none;
+}
+@keyframes fxBanner{
+  0%{ transform:translate(-50%,-50%) scale(.3) rotate(-8deg); opacity:0; }
+  22%{ transform:translate(-50%,-50%) scale(1.18) rotate(3deg); opacity:1; }
+  68%{ transform:translate(-50%,-50%) scale(1) rotate(0); opacity:1; }
+  100%{ transform:translate(-50%,-92%) scale(1); opacity:0; }
+}
+.fx-spark{ position:absolute; font-size:22px; animation:fxSpark .65s ease-out forwards; pointer-events:none; }
+@keyframes fxSpark{ 0%{ transform:translate(0,0) scale(.4) rotate(0); opacity:0; } 25%{ opacity:1; } 100%{ transform:translate(var(--dx), var(--dy)) scale(1.1) rotate(90deg); opacity:0; } }
+
+.scene-feedback{
+  position:absolute; left:8px; right:8px; bottom:8px; z-index:7;
+  border-radius:14px; padding:7px 10px; font-weight:800; font-size:12.5px; line-height:1.35; text-align:center;
+  animation:fbPop .2s ease both; box-shadow:0 3px 10px rgba(20,10,60,.25);
+}
+@keyframes fbPop{ from{ transform:translateY(8px) scale(.94); opacity:0; } to{ transform:none; opacity:1; } }
+.scene-feedback.ok{ background:rgba(236,253,245,.97); border:2px solid #6EE7B7; color:#065F46; }
+.scene-feedback.bad{ background:rgba(255,241,242,.97); border:2px solid #FCA5A5; color:#991B1B; }
+.scene-feedback b{ font-family:'Jua', sans-serif; font-weight:400; font-size:15px; }
+.scene-feedback .hint{ display:block; margin-top:2px; font-size:12.5px; font-weight:900; color:#7F1D1D; }
+
+/* ---------- 문제 카드 ---------- */
+.q-card{
+  margin-top:9px; background:var(--paper); border-radius:22px; border:2px solid #fff;
+  box-shadow:var(--shadow); padding:10px 11px 12px;
+}
+.q-top{ display:flex; justify-content:space-between; align-items:center; gap:6px; }
+.q-format{
+  font-size:11px; font-weight:900; color:#6D28D9; background:#F3EEFF; border-radius:999px;
+  padding:3px 9px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;
+}
+.q-step{ font-size:11px; font-weight:800; color:#8B84AD; white-space:nowrap; flex:0 0 auto; }
+.q-text{
+  margin:5px 0 9px; text-align:center; font-family:'Jua', 'Pretendard', sans-serif; font-weight:400;
+  font-size:clamp(30px, 9vw, 38px); color:#2E1065; line-height:1.15; letter-spacing:.5px;
+}
+.q-text .qop{ color:#7C3AED; }
+.opts{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.opt{
+  min-height:60px; border-radius:16px; border:2.5px solid #D8CFF3; background:#fff; color:#2E1065;
+  font-family:'Jua', 'Pretendard', sans-serif; font-weight:400; font-size:26px;
+  display:flex; align-items:center; justify-content:center;
+  box-shadow:0 4px 0 #D8CFF3; padding:4px 4px; line-height:1.15; min-width:0;
+  transition:transform .06s ease, background .1s ease;
+}
+.opt:active{ transform:translateY(2px); box-shadow:0 2px 0 #D8CFF3; }
+.opt:disabled{ cursor:default; }
+.opt .pair{ display:inline-flex; align-items:baseline; justify-content:center; gap:3px; font-size:12px; font-weight:900; color:#6B6194; white-space:nowrap; }
+.opt .pair b{ font-family:'Jua', sans-serif; font-weight:400; font-size:22px; color:#2E1065; line-height:1; }
+.opt .pair .sep{ color:#B9B2D6; font-weight:900; }
+.opt.correct{ border-color:#16A34A; background:#DCFCE7; box-shadow:0 4px 0 #86EFAC; color:#14532D; }
+.opt.correct .pair, .opt.correct .pair b{ color:#14532D; }
+.opt.wrong{ border-color:#DC2626; background:#FEE2E2; box-shadow:0 4px 0 #FCA5A5; color:#7F1D1D; animation:optWrong .35s ease; }
+.opt.wrong .pair, .opt.wrong .pair b{ color:#7F1D1D; }
+@keyframes optWrong{ 0%,100%{ transform:none; } 30%{ transform:translateX(-4px); } 60%{ transform:translateX(4px); } }
+.opt.dim{ opacity:.42; }
+
+/* ---------- 오버레이 ---------- */
+.overlay{
+  position:fixed; inset:0; z-index:120; display:flex; align-items:center; justify-content:center;
+  padding:18px; background:rgba(20,12,60,.62); animation:fadeIn .18s ease;
+}
+@keyframes fadeIn{ from{ opacity:0; } to{ opacity:1; } }
+.ov-card{
+  width:100%; max-width:360px; background:#FFFDF5; border-radius:26px; padding:20px 16px 16px;
+  text-align:center; box-shadow:0 6px 0 #D9CEF2, 0 18px 44px rgba(8,10,40,.45);
+  animation:ovPop .26s cubic-bezier(.2,1.3,.4,1) both;
+  display:flex; flex-direction:column; gap:8px; align-items:center;
+}
+@keyframes ovPop{ from{ transform:translateY(14px) scale(.94); opacity:.3; } to{ transform:none; opacity:1; } }
+.ov-kicker{ font-size:11.5px; font-weight:900; color:#6D28D9; letter-spacing:.08em; }
+.ov-title{ font-family:'Jua', 'Pretendard', sans-serif; font-weight:400; font-size:25px; color:#312E81; margin:0; line-height:1.2; }
+.ov-sub{ margin:0; font-size:13px; font-weight:800; color:#5B4C8C; line-height:1.45; word-break:keep-all; }
+.ov-rows{ width:100%; display:flex; flex-direction:column; gap:5px; margin:4px 0 2px; }
+.ov-row{ display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:13px; font-weight:800; color:#4B4670; background:#F5F1FF; border-radius:12px; padding:8px 12px; }
+.ov-row b{ font-family:'Jua', sans-serif; font-weight:400; color:#5B21B6; font-size:16px; white-space:nowrap; }
+.ov-actions{ width:100%; display:flex; flex-direction:column; gap:8px; margin-top:4px; }
+
+/* ---------- 엔딩 ---------- */
+.ending-stage{
+  position:relative; height:236px; border-radius:24px; overflow:hidden;
+  border:3px solid #FFD98A; box-shadow:var(--shadow); background:#FFE8F3;
+  isolation:isolate;
+}
+.ending-bg{ position:absolute; inset:0; }
+.ending-bg svg{ width:100%; height:100%; display:block; }
+.ending-cast{
+  position:absolute; left:50%; bottom:0; transform:translateX(-50%);
+  width:54%; max-width:214px; display:flex; align-items:flex-end; justify-content:center; z-index:3;
+}
+.ending-cast svg{ display:block; }
+.ending-cast .end-hero{ width:48%; animation:heroIdle 1.7s ease-in-out infinite alternate; }
+.ending-cast .end-princess{ width:52%; margin-left:-6px; animation:princessIdle 1.5s ease-in-out infinite alternate; }
+@keyframes princessIdle{ from{ transform:translateY(0) rotate(-1.5deg); } to{ transform:translateY(-4px) rotate(1.5deg); } }
+.princess-bubble{
+  position:absolute; top:8px; left:50%; transform:translateX(-50%); z-index:6;
+  background:#fff; border:2.5px solid #F472B6; border-radius:16px; padding:6px 12px;
+  font-family:'Jua', 'Pretendard', sans-serif; font-size:14px; color:#9D174D;
+  box-shadow:0 3px 0 #FBCFE8; white-space:nowrap; animation:bubblePop .5s .3s ease both;
+  max-width:92%; overflow:hidden; text-overflow:ellipsis;
+}
+@keyframes bubblePop{ 0%{ transform:translateX(-50%) scale(.4); opacity:0; } 70%{ transform:translateX(-50%) scale(1.1); opacity:1; } 100%{ transform:translateX(-50%) scale(1); } }
+.ending-fx{ position:absolute; inset:0; z-index:4; pointer-events:none; overflow:hidden; }
+.petal{ position:absolute; top:-14%; animation:petalFall linear infinite; pointer-events:none; }
+@keyframes petalFall{
+  0%{ transform:translateY(0) translateX(0) rotate(0); opacity:0; }
+  12%{ opacity:1; }
+  100%{ transform:translateY(300px) translateX(24px) rotate(340deg); opacity:0; }
+}
+.fw{ position:absolute; z-index:4; width:58px; height:58px; animation:fwBurst 1.7s ease-out infinite; pointer-events:none; }
+.fw svg{ width:100%; height:100%; display:block; filter:drop-shadow(0 0 6px rgba(255,224,102,.8)); }
+.fw1{ left:4%; top:8%; animation-delay:.15s; }
+.fw2{ right:5%; top:5%; width:66px; height:66px; animation-delay:.75s; }
+.fw3{ right:24%; top:34%; width:44px; height:44px; animation-delay:1.25s; }
+@keyframes fwBurst{
+  0%{ transform:scale(.2); opacity:0; }
+  25%{ transform:scale(1.22); opacity:1; }
+  70%{ transform:scale(1); opacity:.9; }
+  100%{ transform:scale(1.42); opacity:0; }
+}
+.ending-title{ font-family:'Jua', 'Pretendard', sans-serif; font-weight:400; font-size:clamp(24px, 7.2vw, 30px); color:#3B1D8F; text-align:center; margin:13px 0 2px; line-height:1.15; }
+.ending-sub{ text-align:center; font-size:13px; font-weight:800; color:#5B4C8C; margin:0; word-break:keep-all; }
+.ending-stars{ text-align:center; font-size:34px; letter-spacing:5px; color:#F59E0B; text-shadow:0 2px 0 #B45309; margin:3px 0 0; line-height:1.1; }
+.ending-stars .off{ color:#DDD6F3; text-shadow:none; }
+.ending-stats{ display:grid; grid-template-columns:repeat(3, 1fr); gap:7px; margin-top:9px; }
+.es{ background:#fff; border:2px solid var(--line); border-radius:16px; padding:8px 4px; text-align:center; box-shadow:0 3px 0 var(--line); min-width:0; }
+.es b{ display:block; font-family:'Jua', sans-serif; font-weight:400; font-size:20px; color:#5B21B6; line-height:1.2; }
+.es span{ font-size:10.5px; font-weight:800; color:#6B6194; }
+.ending-total{
+  margin-top:8px; text-align:center; font-size:12.5px; font-weight:800; color:#6B4A00;
+  background:#FFF6D6; border:2px solid #F5D27A; border-radius:14px; padding:8px 6px;
+}
+.ending-total b{ font-family:'Jua', sans-serif; font-weight:400; font-size:17px; color:#7A4A00; }
+.ending-actions{ display:flex; flex-direction:column; gap:8px; margin-top:10px; }
+
+/* ---------- 토스트 ---------- */
+#toast{
+  position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom, 0px) + 24px); transform:translate(-50%, 8px);
+  background:#2E1065; color:#fff; padding:9px 16px; border-radius:999px; font-size:13.5px; font-weight:800;
+  line-height:1.3; max-width:88vw; text-align:center; opacity:0; pointer-events:none;
+  transition:opacity .18s ease, transform .18s ease; z-index:200; box-shadow:0 6px 16px rgba(8,10,40,.32);
+}
+#toast.show{ opacity:1; transform:translate(-50%, 0); }
+
+@media (max-width: 370px){
+  .opt{ min-height:56px; }
+  .opt .pair{ font-size:11px; gap:2px; }
+  .opt .pair b{ font-size:19px; }
+  .scene{ height:204px; }
+  .ending-stage{ height:214px; }
+  .bgm-btn{ font-size:11.5px; padding:0 6px; }
+  .tb-chip{ padding:0 7px; }
+}
+@media (min-width:560px){
+  #topbar, #app{ box-shadow:0 0 40px rgba(46,16,101,.08); }
+}
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{ animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- 공용 SVG 그라데이션 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="dvSlime" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C6FBD6"/><stop offset="1" stop-color="#2FBF5B"/></linearGradient>
+    <linearGradient id="dvGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF3B0"/><stop offset="1" stop-color="#F5B301"/></linearGradient>
+    <linearGradient id="dvSteel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F8FAFC"/><stop offset="1" stop-color="#94A3B8"/></linearGradient>
+    <linearGradient id="dvFire" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FF4D1A"/><stop offset="0.55" stop-color="#FF9F1C"/><stop offset="1" stop-color="#FFE66D"/></linearGradient>
+    <linearGradient id="dvDragon" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FB7185"/><stop offset="1" stop-color="#B91C1C"/></linearGradient>
+    <linearGradient id="dvRock" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6B6478"/><stop offset="1" stop-color="#2E2A3B"/></linearGradient>
+    <linearGradient id="dvPurple" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C4B5FD"/><stop offset="1" stop-color="#7C3AED"/></linearGradient>
+    <linearGradient id="dvPink" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD1E3"/><stop offset="1" stop-color="#F472B6"/></linearGradient>
+    <linearGradient id="dvBlue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#93C5FD"/><stop offset="1" stop-color="#2563EB"/></linearGradient>
+    <linearGradient id="dvCape" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F87171"/><stop offset="1" stop-color="#B91C1C"/></linearGradient>
+    <linearGradient id="dvTower" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDE68A"/><stop offset="1" stop-color="#F59E0B"/></linearGradient>
+  </defs>
+</svg>
+
+<header id="topbar">
+  <div class="tb-inner">
+    <a id="portalLink" class="tb-btn" href="../" aria-label="게임센터로 가기" title="게임센터">🏠</a>
+    <div class="tb-title"><span class="tb-mark" aria-hidden="true">⚔️</span><span>나눗셈 성 구출</span></div>
+    <div class="tb-chips">
+      <div class="tb-chip coin" id="coinPill" title="보유 코인"><span aria-hidden="true">🪙</span><b id="coinVal">0</b></div>
+      <button id="bgmBtn" class="tb-btn bgm-btn" type="button" aria-label="배경음악 켜기/끄기"><span aria-hidden="true">🎵</span><span id="bgmText">음악 ON</span></button>
+    </div>
+  </div>
+</header>
+
+<main id="app">
+
+  <!-- 타이틀 · 용사 선택 -->
+  <section id="screen-title" class="screen" aria-label="타이틀과 용사 고르기">
+    <button class="student-bar" id="studentBar" type="button" data-gs-student-picker aria-label="학생 바꾸기">
+      <span class="sb-ico" aria-hidden="true">🧒</span>
+      <span class="sb-label">지금 노는 친구</span>
+      <b class="sb-name" data-gs-student-name>게스트</b>
+      <span class="sb-change">바꾸기 ▾</span>
+    </button>
+
+    <div class="title-hero">
+      <div class="title-art" id="titleArt"></div>
+      <h1 class="title-h1">구월서 나눗셈<br>성 구출 대작전</h1>
+      <p class="title-sub">악당과 보스를 물리치고, 성에 갇힌 공주님을 구해요!</p>
+    </div>
+
+    <div class="my-strip">
+      <span class="my-pill">🪙 코인 <b id="titleCoins">0</b></span>
+      <span class="my-pill">🏰 최고 <b id="titleBest">—</b></span>
+      <span class="my-pill">👑 구출 <b id="titleClears">0</b>번</span>
+    </div>
+
+    <h2 class="pick-title">⚔️ 용사를 골라 주세요!</h2>
+    <div class="hero-cards" id="heroCards" role="group" aria-label="용사 고르기">
+      <button class="hero-card" type="button" data-hero="boy" id="heroCardBoy">
+        <span class="hc-check">✔ 선택</span>
+        <div class="hc-art" id="heroArtBoy"></div>
+        <span class="hc-name">남자 용사</span>
+        <span class="hc-desc">용감한 검사 · 검 공격!</span>
+      </button>
+      <button class="hero-card" type="button" data-hero="girl" id="heroCardGirl">
+        <span class="hc-check">✔ 선택</span>
+        <div class="hc-art" id="heroArtGirl"></div>
+        <span class="hc-name">여자 용사</span>
+        <span class="hc-desc">반짝이는 마법사 · 별 지팡이!</span>
+      </button>
+    </div>
+    <p class="pick-msg" id="pickMsg" hidden>먼저 용사를 골라 주세요!</p>
+
+    <div class="title-actions">
+      <button class="btn btn-gold" id="btnStart" type="button">🗺️ 모험 시작 ▶</button>
+    </div>
+
+    <div class="guide">
+      <span class="g-ico" aria-hidden="true">💡</span>
+      <span>스테이지마다 <b>몬스터 2마리</b>를 물리치면 <b>보스</b>가 등장해요!<br>정답을 맞히면 공격하고, 틀리면 하트가 하나 줄어요(하트 3개).</span>
+    </div>
+    <p class="foot-note">구월서 공부방 · 4학년 나눗셈 RPG</p>
+  </section>
+
+  <!-- 스테이지 지도 -->
+  <section id="screen-map" class="screen" aria-label="스테이지 고르기" hidden>
+    <div class="map-head">
+      <div class="mh-art" id="mapHero"></div>
+      <div class="mh-text">
+        <b id="mapHeroName">남자 용사</b>
+        <span id="mapBest">최고 STAGE —</span>
+        <span id="mapClears">👑 공주 구출 0번</span>
+      </div>
+    </div>
+    <h2 class="map-title">🗺️ 스테이지 지도</h2>
+    <div class="stage-list" id="stageList"></div>
+    <button class="btn btn-soft" id="btnMapTitle" type="button">◀ 타이틀로</button>
+  </section>
+
+  <!-- 전투 -->
+  <section id="screen-battle" class="screen" aria-label="나눗셈 전투" hidden>
+    <div class="battle-hud">
+      <div class="bh-stage"><span class="st-tag" id="battleStageTag">STAGE 1</span><b id="battleStageName">슬라임 언덕</b></div>
+      <div class="hearts" id="hearts" aria-label="하트 3개"></div>
+      <div class="hud-combo" id="hudCombo">🔥 ×0</div>
+    </div>
+    <div class="progress-row" id="progressRow" aria-hidden="true"></div>
+    <div class="enemy-bar" id="enemyBar">
+      <span class="eb-badge" id="ebBadge" hidden>👑 BOSS</span>
+      <b class="eb-name" id="ebName">슬라임</b>
+      <div class="hp-pips" id="hpHp"></div>
+      <span class="hp-count" id="hpCount">2</span>
+    </div>
+    <div class="scene" id="scene">
+      <div class="scene-bg" id="sceneBg"></div>
+      <div class="boss-flag" id="bossFlag" hidden>👑 <span>BOSS</span> · <b id="bossFlagName">킹 슬라임</b></div>
+      <div class="hero-slot"><div class="hero-wrap" id="heroWrap"></div></div>
+      <div class="enemy-slot"><div class="enemy-wrap" id="enemyWrap"></div></div>
+      <div class="fx-layer" id="fxLayer"></div>
+      <div class="red-flash" id="redFlash" hidden></div>
+      <div class="boss-warning" id="bossWarning" hidden>
+        <div class="bw-box">
+          <div class="bw-title">⚠️ BOSS 등장!</div>
+          <div class="bw-name" id="bwName">킹 슬라임</div>
+        </div>
+      </div>
+      <div class="scene-feedback" id="sceneFeedback" role="status" aria-live="polite" hidden></div>
+    </div>
+    <div class="q-card">
+      <div class="q-top">
+        <span class="q-format" id="qFormat">정답을 골라요</span>
+        <span class="q-step" id="qStep">맞힌 문제 0개</span>
+      </div>
+      <div class="q-text" id="qText">84 ÷ 4 = ?</div>
+      <div class="opts" id="optArea" role="group" aria-label="정답 고르기"></div>
+    </div>
+    <button class="btn btn-soft btn-map-mini" id="btnToMap" type="button">🗺️ 스테이지 지도로 나가기</button>
+  </section>
+
+  <!-- 공주 구출 엔딩 -->
+  <section id="screen-ending" class="screen" aria-label="공주 구출 엔딩" hidden>
+    <div class="ending-stage">
+      <div class="ending-bg" id="endingBg"></div>
+      <div class="ending-fx" id="endingFx" aria-hidden="true"></div>
+      <div class="princess-bubble" id="princessBubble">고마워요, 용사님! 💖</div>
+      <div class="ending-cast" id="endingCast"></div>
+    </div>
+    <h2 class="ending-title">👑 공주님을 구출했어요!</h2>
+    <p class="ending-sub" id="endingSub">드래곤 대왕을 물리치고 성 문이 활짝 열렸어요!</p>
+    <div class="ending-stars" id="endingStars" aria-label="클리어 별"></div>
+    <div class="ending-stats">
+      <div class="es"><b id="endRunCoins">0</b><span>이번 모험 코인</span></div>
+      <div class="es"><b id="endMaxCombo">0</b><span>최고 콤보</span></div>
+      <div class="es"><b id="endClears">1</b><span>공주 구출</span></div>
+    </div>
+    <div class="ending-total">🪙 모두 모은 코인 <b id="endTotalCoins">0</b>개 · 🏰 최고 <b id="endBest">STAGE 5</b></div>
+    <div class="ending-actions">
+      <button class="btn btn-gold" id="btnEndingRetry" type="button">🔄 다시 도전</button>
+      <button class="btn btn-purple" id="btnEndingMap" type="button">🗺️ 스테이지 고르기</button>
+      <a class="btn btn-soft" id="btnEndingPortal" href="../index.html">🏠 포털로 이동</a>
+    </div>
+  </section>
+
+</main>
+
+<!-- 스테이지 클리어 -->
+<div class="overlay" id="clearOverlay" hidden>
+  <div class="ov-card" role="dialog" aria-modal="true" aria-labelledby="clearTitle">
+    <div class="ov-kicker" id="clearKicker">STAGE 1</div>
+    <h2 class="ov-title" id="clearTitle">슬라임 언덕 클리어!</h2>
+    <div class="ov-rows">
+      <div class="ov-row"><span>👑 보스 격파 보너스</span><b id="clearBossBonus">+0</b></div>
+      <div class="ov-row"><span>🏁 스테이지 클리어 보너스</span><b id="clearStageBonus">+0</b></div>
+      <div class="ov-row"><span>🪙 지금까지 모은 코인</span><b id="clearCoins">0</b></div>
+    </div>
+    <div class="ov-actions">
+      <button class="btn btn-gold" id="btnNextStage" type="button">다음 스테이지 ▶</button>
+      <button class="btn btn-soft" id="btnClearMap" type="button">🗺️ 스테이지 지도</button>
+    </div>
+  </div>
+</div>
+
+<!-- 패배 -->
+<div class="overlay" id="defeatOverlay" hidden>
+  <div class="ov-card" role="dialog" aria-modal="true" aria-labelledby="defeatTitle">
+    <div class="ov-kicker" id="defeatKicker">STAGE 1 · 슬라임 언덕</div>
+    <h2 class="ov-title" id="defeatTitle">😵 쓰러졌어요!</h2>
+    <p class="ov-sub">하트를 모두 잃었어요. 정답을 다시 확인하고 도전해 봐요!</p>
+    <div class="ov-actions">
+      <button class="btn btn-gold" id="btnDefeatRetry" type="button">🔄 다시 도전</button>
+      <button class="btn btn-soft" id="btnDefeatMap" type="button">🗺️ 스테이지 지도</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="../student.js"></script>
+<script>
+(function(){
+'use strict';
+/* =========================================================
+   1. 아트워크 (SVG 캐릭터 · 몬스터 · 보스 · 배경)
+   ========================================================= */
+var ART = {};
+
+ART.titleCastle = `
+<svg viewBox="0 0 160 110" role="img" aria-label="공주가 갇힌 성">
+  <circle cx="132" cy="22" r="14" fill="#FDE68A"/>
+  <rect x="10" y="88" width="140" height="18" rx="9" fill="#C4B5FD"/>
+  <rect x="26" y="44" width="24" height="50" rx="3" fill="#DDD6FE" stroke="#8B5CF6" stroke-width="3"/>
+  <polygon points="23,46 38,18 53,46" fill="#A855F7" stroke="#6D28D9" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="110" y="44" width="24" height="50" rx="3" fill="#DDD6FE" stroke="#8B5CF6" stroke-width="3"/>
+  <polygon points="107,46 122,18 137,46" fill="#A855F7" stroke="#6D28D9" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="50" y="36" width="60" height="58" rx="4" fill="#EDE9FE" stroke="#8B5CF6" stroke-width="3"/>
+  <path d="M50 36 L56 24 H64 L66 36 M78 36 L80 22 H84 L86 36 M98 36 L100 24 H108 L110 36" fill="#EDE9FE" stroke="#8B5CF6" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M68 94 V68 Q80 54 92 68 V94 Z" fill="#6D28D9" stroke="#4C1D95" stroke-width="3"/>
+  <rect x="74" y="47" width="12" height="12" rx="6" fill="#FFE066" stroke="#B45309" stroke-width="2"/>
+  <polygon points="38,18 38,4 52,9" fill="#F472B6"/>
+  <polygon points="122,18 122,4 108,9" fill="#F472B6"/>
+  <circle cx="38" cy="49" r="3" fill="#FFE066"/><circle cx="122" cy="49" r="3" fill="#FFE066"/>
+  <g fill="#F59E0B"><circle cx="20" cy="14" r="2"/><circle cx="66" cy="10" r="2.2"/><circle cx="98" cy="16" r="1.8"/><circle cx="148" cy="40" r="2"/></g>
+</svg>`;
+
+ART.castleOpen = `
+<svg viewBox="0 0 360 236" preserveAspectRatio="xMidYMax slice" role="img" aria-label="문이 활짝 열린 성">
+  <defs>
+    <linearGradient id="eoSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE4F1"/><stop offset=".55" stop-color="#FFE3B8"/><stop offset="1" stop-color="#FFF7DE"/></linearGradient>
+    <radialGradient id="eoGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFFDE7"/><stop offset=".55" stop-color="#FFE066" stop-opacity=".8"/><stop offset="1" stop-color="#FFD43B" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="360" height="236" fill="url(#eoSky)"/>
+  <circle cx="60" cy="40" r="42" fill="url(#eoGlow)"/>
+  <g fill="#fff" opacity=".85"><ellipse cx="112" cy="34" rx="30" ry="11"/><ellipse cx="134" cy="26" rx="18" ry="10"/><ellipse cx="276" cy="44" rx="26" ry="9"/></g>
+  <rect x="30" y="92" width="50" height="144" rx="4" fill="#EDE9FE" stroke="#A78BFA" stroke-width="3"/>
+  <polygon points="26,94 55,50 84,94" fill="#A855F7" stroke="#6D28D9" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="280" y="92" width="50" height="144" rx="4" fill="#EDE9FE" stroke="#A78BFA" stroke-width="3"/>
+  <polygon points="276,94 305,50 334,94" fill="#A855F7" stroke="#6D28D9" stroke-width="3" stroke-linejoin="round"/>
+  <line x1="55" y1="50" x2="55" y2="24" stroke="#6D28D9" stroke-width="3"/><polygon points="55,24 76,30 55,37" fill="#F472B6"/>
+  <line x1="305" y1="50" x2="305" y2="24" stroke="#6D28D9" stroke-width="3"/><polygon points="305,24 284,30 305,37" fill="#F472B6"/>
+  <circle cx="55" cy="120" r="6" fill="#FFE066" stroke="#B45309" stroke-width="2"/><circle cx="305" cy="120" r="6" fill="#FFE066" stroke="#B45309" stroke-width="2"/>
+  <rect x="92" y="70" width="176" height="166" rx="6" fill="#F5EEFF" stroke="#A78BFA" stroke-width="3"/>
+  <g fill="#F5EEFF" stroke="#A78BFA" stroke-width="3"><rect x="92" y="60" width="22" height="16"/><rect x="124" y="60" width="22" height="16"/><rect x="156" y="60" width="22" height="16"/><rect x="188" y="60" width="22" height="16"/><rect x="220" y="60" width="22" height="16"/><rect x="246" y="60" width="22" height="16"/></g>
+  <path d="M112 100 q9 -13 18 0 v20 h-18 z M230 100 q9 -13 18 0 v20 h-18 z" fill="#FFE066" stroke="#B45309" stroke-width="2"/>
+  <path d="M138 236 V158 Q180 110 222 158 V236 Z" fill="#2E1065" stroke="#7C3AED" stroke-width="4"/>
+  <path d="M150 236 V164 Q180 130 210 164 V236 Z" fill="url(#eoGlow)"/>
+  <polygon points="138,236 138,158 104,144 104,236" fill="#C084FC" stroke="#7C3AED" stroke-width="3" stroke-linejoin="round"/>
+  <polygon points="222,236 222,158 256,144 256,236" fill="#C084FC" stroke="#7C3AED" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="116" cy="196" r="4" fill="#FDE68A"/><circle cx="244" cy="196" r="4" fill="#FDE68A"/>
+  <path d="M0 236 V216 Q90 200 180 212 Q270 200 360 216 V236 Z" fill="#FDE68A"/>
+  <path d="M116 236 Q180 214 244 236 Z" fill="#FFE066"/>
+</svg>`;
+
+ART.heroBoy = `
+<svg viewBox="0 0 120 150" role="img" aria-label="남자 용사">
+  <path d="M42 60 Q16 74 8 118 Q22 128 36 118 L46 80 Z" fill="url(#dvCape)" stroke="#991B1B" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M40 66 Q22 84 16 112" fill="none" stroke="#FCA5A5" stroke-width="3" stroke-linecap="round" opacity=".7"/>
+  <rect x="42" y="106" width="15" height="26" rx="6" fill="#1D4ED8" stroke="#1E3A8A" stroke-width="2.5"/>
+  <rect x="63" y="106" width="15" height="26" rx="6" fill="#1D4ED8" stroke="#1E3A8A" stroke-width="2.5"/>
+  <rect x="38" y="128" width="22" height="14" rx="7" fill="#92400E" stroke="#5B2E0A" stroke-width="2.5"/>
+  <rect x="60" y="128" width="22" height="14" rx="7" fill="#92400E" stroke="#5B2E0A" stroke-width="2.5"/>
+  <path d="M40 70 Q40 62 50 62 H70 Q80 62 80 70 V104 Q80 112 72 112 H48 Q40 112 40 104 Z" fill="#3B82F6" stroke="#1D4ED8" stroke-width="3"/>
+  <ellipse cx="60" cy="65" rx="10" ry="5" fill="#FDE68A" stroke="#B45309" stroke-width="2"/>
+  <rect x="40" y="92" width="40" height="9" fill="#F59E0B" stroke="#B45309" stroke-width="2"/>
+  <rect x="54" y="90" width="12" height="13" rx="3" fill="#FDE68A" stroke="#B45309" stroke-width="2"/>
+  <rect x="28" y="72" width="12" height="26" rx="6" fill="#FFD9B3" stroke="#C98A5E" stroke-width="2.5"/>
+  <circle cx="34" cy="100" r="7" fill="#FFD9B3" stroke="#C98A5E" stroke-width="2.5"/>
+  <rect x="78" y="72" width="12" height="26" rx="6" fill="#FFD9B3" stroke="#C98A5E" stroke-width="2.5" transform="rotate(-20 84 85)"/>
+  <circle cx="92" cy="98" r="7.5" fill="#FFD9B3" stroke="#C98A5E" stroke-width="2.5"/>
+  <g transform="rotate(10 94 100)">
+    <rect x="90" y="88" width="7" height="20" rx="3" fill="#7C4A1E" stroke="#4A2B0F" stroke-width="2"/>
+    <rect x="80" y="82" width="27" height="8" rx="4" fill="url(#dvGold)" stroke="#B45309" stroke-width="2"/>
+    <polygon points="94,80 99,30 103,24 104,80" fill="url(#dvSteel)" stroke="#64748B" stroke-width="2.5" stroke-linejoin="round"/>
+    <line x1="98" y1="38" x2="96" y2="74" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity=".85"/>
+  </g>
+  <circle cx="60" cy="44" r="25" fill="#FFD9B3" stroke="#C98A5E" stroke-width="3"/>
+  <path d="M34 44 Q30 12 60 10 Q90 12 86 44 Q80 30 68 32 Q60 18 48 32 Q40 30 34 44 Z" fill="#6B4226" stroke="#432818" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M52 14 Q58 22 56 30" fill="none" stroke="#8B5A3C" stroke-width="3" stroke-linecap="round"/>
+  <ellipse cx="50" cy="46" rx="4.3" ry="5.6" fill="#2B1B12"/>
+  <circle cx="48.7" cy="44" r="1.7" fill="#fff"/>
+  <ellipse cx="70" cy="46" rx="4.3" ry="5.6" fill="#2B1B12"/>
+  <circle cx="68.7" cy="44" r="1.7" fill="#fff"/>
+  <path d="M43 36 q7 -4 13 -1 M77 36 q-7 -4 -13 -1" fill="none" stroke="#432818" stroke-width="2.6" stroke-linecap="round"/>
+  <ellipse cx="41" cy="55" rx="4.6" ry="2.8" fill="#FF9AA8" opacity=".8"/>
+  <ellipse cx="79" cy="55" rx="4.6" ry="2.8" fill="#FF9AA8" opacity=".8"/>
+  <path d="M52 56 q8 8 16 0" fill="none" stroke="#7A3B2E" stroke-width="3" stroke-linecap="round"/>
+</svg>`;
+
+ART.heroGirl = `
+<svg viewBox="0 0 126 150" role="img" aria-label="여자 용사">
+  <path d="M38 42 Q26 92 30 116 Q42 124 50 114 L50 46 Z" fill="#8A4B2A" stroke="#5B2E0A" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M88 42 Q100 92 96 116 Q84 124 76 114 L76 46 Z" fill="#8A4B2A" stroke="#5B2E0A" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M44 62 Q18 78 10 120 Q26 130 40 120 L48 82 Z" fill="url(#dvPurple)" stroke="#4C1D95" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="45" y="126" width="15" height="14" rx="6" fill="#6D28D9" stroke="#4C1D95" stroke-width="2.5"/>
+  <rect x="66" y="126" width="15" height="14" rx="6" fill="#6D28D9" stroke="#4C1D95" stroke-width="2.5"/>
+  <path d="M44 70 Q44 62 54 62 H72 Q82 62 82 70 L95 120 Q63 134 31 120 Z" fill="url(#dvPink)" stroke="#BE185D" stroke-width="3" stroke-linejoin="round"/>
+  <ellipse cx="63" cy="65" rx="10" ry="5" fill="#FFFFFF" stroke="#F472B6" stroke-width="2"/>
+  <rect x="45" y="88" width="36" height="8" rx="4" fill="url(#dvGold)" stroke="#B45309" stroke-width="2"/>
+  <path d="M63 98 L68 120 L58 120 Z" fill="#FFF1F2" opacity=".85"/>
+  <rect x="29" y="72" width="11" height="25" rx="5.5" fill="#FFD9B3" stroke="#C98A5E" stroke-width="2.5"/>
+  <circle cx="34" cy="99" r="6.5" fill="#FFD9B3" stroke="#C98A5E" stroke-width="2.5"/>
+  <rect x="80" y="72" width="11" height="25" rx="5.5" fill="#FFD9B3" stroke="#C98A5E" stroke-width="2.5" transform="rotate(-18 86 84)"/>
+  <circle cx="93" cy="96" r="7" fill="#FFD9B3" stroke="#C98A5E" stroke-width="2.5"/>
+  <g transform="rotate(10 96 96)">
+    <rect x="92" y="50" width="7" height="86" rx="3.5" fill="url(#dvGold)" stroke="#B45309" stroke-width="2.2"/>
+    <circle cx="95.5" cy="42" r="13" fill="url(#dvGold)" stroke="#B45309" stroke-width="2.5"/>
+    <polygon points="95.5,28 100,37 110,37 102,43 105,53 95.5,47 86,53 89,43 81,37 91,37" fill="#FEF08A" stroke="#B45309" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="118" cy="30" r="3" fill="#FDE68A"/><circle cx="122" cy="56" r="2.2" fill="#FDE68A"/>
+  </g>
+  <circle cx="63" cy="46" r="24" fill="#FFD9B3" stroke="#C98A5E" stroke-width="3"/>
+  <path d="M39 46 Q36 16 63 14 Q90 16 87 46 Q82 32 72 34 Q64 22 52 34 Q44 32 39 46 Z" fill="#8A4B2A" stroke="#5B2E0A" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M42 30 Q52 22 60 26" fill="none" stroke="#C08552" stroke-width="2.5" stroke-linecap="round"/>
+  <ellipse cx="53" cy="48" rx="4.4" ry="5.8" fill="#2B1B12"/>
+  <circle cx="51.7" cy="46" r="1.8" fill="#fff"/>
+  <ellipse cx="73" cy="48" rx="4.4" ry="5.8" fill="#2B1B12"/>
+  <circle cx="71.7" cy="46" r="1.8" fill="#fff"/>
+  <path d="M45 39 l-3 -3 M48 37 q5 -3 9 -1 M81 39 l3 -3 M78 37 q-5 -3 -9 -1" fill="none" stroke="#3B1F0E" stroke-width="2.2" stroke-linecap="round"/>
+  <ellipse cx="44" cy="57" rx="4.4" ry="2.8" fill="#FF9AA8" opacity=".8"/>
+  <ellipse cx="82" cy="57" rx="4.4" ry="2.8" fill="#FF9AA8" opacity=".8"/>
+  <path d="M55 58 q8 8 16 0" fill="none" stroke="#7A3B2E" stroke-width="3" stroke-linecap="round"/>
+  <g transform="translate(36 30) rotate(-18)"><path d="M0 0 Q-10 -8 -12 0 Q-10 8 0 0 Z M0 0 Q10 -8 12 0 Q10 8 0 0 Z" fill="#F472B6" stroke="#BE185D" stroke-width="2"/><circle cx="0" cy="0" r="3" fill="#FDE68A" stroke="#B45309" stroke-width="1.5"/></g>
+</svg>`;
+
+ART.princess = `
+<svg viewBox="0 0 120 150" role="img" aria-label="공주님">
+  <path d="M32 44 Q20 94 26 124 Q38 132 46 120 L46 46 Z" fill="#FCD34D" stroke="#D97706" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M88 44 Q100 94 94 124 Q82 132 74 120 L74 46 Z" fill="#FCD34D" stroke="#D97706" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="45" y="130" width="14" height="11" rx="5" fill="#F9A8D4" stroke="#BE185D" stroke-width="2.5"/>
+  <rect x="62" y="130" width="14" height="11" rx="5" fill="#F9A8D4" stroke="#BE185D" stroke-width="2.5"/>
+  <path d="M40 70 Q40 64 50 64 H70 Q80 64 80 70 L98 130 Q60 146 22 130 Z" fill="url(#dvPink)" stroke="#BE185D" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M52 86 H68 L74 130 Q60 134 46 130 Z" fill="#FFF1F2" stroke="#FBCFE8" stroke-width="2"/>
+  <rect x="44" y="84" width="32" height="8" rx="4" fill="url(#dvGold)" stroke="#B45309" stroke-width="2"/>
+  <rect x="28" y="74" width="11" height="24" rx="5.5" fill="#FFD9B3" stroke="#C98A5E" stroke-width="2.5"/>
+  <circle cx="33" cy="100" r="6.5" fill="#FFF" stroke="#C98A5E" stroke-width="2.2"/>
+  <rect x="86" y="58" width="11" height="24" rx="5.5" fill="#FFD9B3" stroke="#C98A5E" stroke-width="2.5" transform="rotate(32 91 70)"/>
+  <circle cx="98" cy="54" r="7" fill="#FFF" stroke="#C98A5E" stroke-width="2.2"/>
+  <circle cx="60" cy="46" r="24" fill="#FFE0C2" stroke="#C98A5E" stroke-width="3"/>
+  <path d="M36 46 Q33 16 60 14 Q87 16 84 46 Q78 32 68 34 Q60 22 50 34 Q42 32 36 46 Z" fill="#FCD34D" stroke="#D97706" stroke-width="3" stroke-linejoin="round"/>
+  <ellipse cx="50" cy="48" rx="4.4" ry="5.8" fill="#3B2314"/>
+  <circle cx="48.7" cy="46" r="1.8" fill="#fff"/>
+  <ellipse cx="70" cy="48" rx="4.4" ry="5.8" fill="#3B2314"/>
+  <circle cx="68.7" cy="46" r="1.8" fill="#fff"/>
+  <path d="M42 40 l-3 -3 M79 40 l3 -3" fill="none" stroke="#7C4A1E" stroke-width="2.2" stroke-linecap="round"/>
+  <ellipse cx="41" cy="57" rx="4.8" ry="3" fill="#FF9AA8" opacity=".85"/>
+  <ellipse cx="79" cy="57" rx="4.8" ry="3" fill="#FF9AA8" opacity=".85"/>
+  <path d="M51 57 Q60 68 69 57 Q60 60 51 57 Z" fill="#E11D48" stroke="#9F1239" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="50,18 53,10 57,15 60,5 63,15 67,10 70,18" fill="url(#dvGold)" stroke="#B45309" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="60" cy="13" r="3" fill="#F472B6" stroke="#BE185D" stroke-width="1.5"/>
+</svg>`;
+
+ART.slime = `
+<svg viewBox="0 0 120 96" role="img" aria-label="슬라임">
+  <ellipse cx="60" cy="88" rx="40" ry="7" fill="rgba(20,10,60,.18)"/>
+  <path d="M12 76 Q10 30 60 28 Q110 30 108 76 Q108 88 94 88 H26 Q12 88 12 76 Z" fill="url(#dvSlime)" stroke="#15803D" stroke-width="3.5" stroke-linejoin="round"/>
+  <ellipse cx="42" cy="44" rx="14" ry="9" fill="#FFFFFF" opacity=".45" transform="rotate(-18 42 44)"/>
+  <circle cx="44" cy="60" r="7" fill="#14351F"/><circle cx="41.5" cy="57.5" r="2.6" fill="#fff"/>
+  <circle cx="76" cy="60" r="7" fill="#14351F"/><circle cx="73.5" cy="57.5" r="2.6" fill="#fff"/>
+  <ellipse cx="30" cy="72" rx="6" ry="3.4" fill="#FF9AA8" opacity=".8"/><ellipse cx="90" cy="72" rx="6" ry="3.4" fill="#FF9AA8" opacity=".8"/>
+  <path d="M50 70 q10 9 20 0" fill="none" stroke="#14532D" stroke-width="3.5" stroke-linecap="round"/>
+</svg>`;
+
+ART.kingSlime = `
+<svg viewBox="0 0 160 132" role="img" aria-label="킹 슬라임">
+  <ellipse cx="80" cy="122" rx="56" ry="8" fill="rgba(20,10,60,.2)"/>
+  <path d="M28 92 Q10 106 14 126 L36 118 Z" fill="#7C3AED" stroke="#4C1D95" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M132 92 Q150 106 146 126 L124 118 Z" fill="#7C3AED" stroke="#4C1D95" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M14 104 Q10 38 80 34 Q150 38 146 104 Q146 120 128 120 H32 Q14 120 14 104 Z" fill="url(#dvSlime)" stroke="#15803D" stroke-width="4" stroke-linejoin="round"/>
+  <ellipse cx="54" cy="60" rx="18" ry="10" fill="#fff" opacity=".4" transform="rotate(-16 54 60)"/>
+  <g transform="translate(80 22) rotate(-6)">
+    <polygon points="-34,24 -40,-12 -20,4 -8,-22 4,4 20,-14 34,24" fill="url(#dvGold)" stroke="#B45309" stroke-width="3.5" stroke-linejoin="round"/>
+    <rect x="-34" y="18" width="68" height="11" rx="4" fill="#FFE066" stroke="#B45309" stroke-width="3"/>
+    <circle cx="0" cy="23.5" r="4.5" fill="#EF4444" stroke="#991B1B" stroke-width="2"/>
+    <circle cx="-20" cy="23.5" r="3" fill="#38BDF8"/><circle cx="20" cy="23.5" r="3" fill="#38BDF8"/>
+  </g>
+  <circle cx="56" cy="86" r="8" fill="#14351F"/><circle cx="53" cy="83" r="3" fill="#fff"/>
+  <circle cx="104" cy="86" r="8" fill="#14351F"/><circle cx="101" cy="83" r="3" fill="#fff"/>
+  <path d="M42 74 L72 80 M118 74 L88 80" stroke="#14532D" stroke-width="4.5" stroke-linecap="round"/>
+  <ellipse cx="38" cy="100" rx="7" ry="4" fill="#FF9AA8" opacity=".8"/><ellipse cx="122" cy="100" rx="7" ry="4" fill="#FF9AA8" opacity=".8"/>
+  <path d="M68 104 q12 10 24 0" fill="none" stroke="#14532D" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M66 102 q-8 -2 -10 4 M94 102 q8 -2 10 4" fill="none" stroke="#14532D" stroke-width="3.5" stroke-linecap="round"/>
+</svg>`;
+
+ART.goblin = `
+<svg viewBox="0 0 120 124" role="img" aria-label="고블린">
+  <ellipse cx="60" cy="118" rx="34" ry="6" fill="rgba(20,10,60,.2)"/>
+  <polygon points="34,50 4,32 30,68" fill="#86C86A" stroke="#3F7A2A" stroke-width="3" stroke-linejoin="round"/>
+  <polygon points="86,50 116,32 90,68" fill="#86C86A" stroke="#3F7A2A" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="44" y="98" width="12" height="18" rx="5" fill="#5E9E45" stroke="#3F7A2A" stroke-width="3"/>
+  <rect x="64" y="98" width="12" height="18" rx="5" fill="#5E9E45" stroke="#3F7A2A" stroke-width="3"/>
+  <path d="M36 76 Q36 68 46 68 H74 Q84 68 84 76 V98 Q84 106 76 106 H44 Q36 106 36 98 Z" fill="#8FD16F" stroke="#3F7A2A" stroke-width="3"/>
+  <rect x="40" y="94" width="40" height="12" rx="5" fill="#92400E" stroke="#4A2B0F" stroke-width="2.5"/>
+  <path d="M38 80 Q26 90 30 104" fill="none" stroke="#3F7A2A" stroke-width="14" stroke-linecap="round"/>
+  <path d="M38 80 Q26 90 30 104" fill="none" stroke="#86C86A" stroke-width="9" stroke-linecap="round"/>
+  <path d="M82 80 Q94 88 96 98" fill="none" stroke="#3F7A2A" stroke-width="14" stroke-linecap="round"/>
+  <path d="M82 80 Q94 88 96 98" fill="none" stroke="#86C86A" stroke-width="9" stroke-linecap="round"/>
+  <g transform="rotate(22 100 86)">
+    <rect x="96" y="44" width="9" height="64" rx="4" fill="#8B5A2B" stroke="#4A2B0F" stroke-width="3"/>
+    <ellipse cx="100.5" cy="44" rx="12" ry="15" fill="#A9713A" stroke="#4A2B0F" stroke-width="3"/>
+    <circle cx="95" cy="40" r="2.2" fill="#4A2B0F"/><circle cx="106" cy="48" r="2.2" fill="#4A2B0F"/>
+  </g>
+  <circle cx="60" cy="50" r="28" fill="#97D977" stroke="#3F7A2A" stroke-width="3.5"/>
+  <circle cx="48" cy="49" r="6.5" fill="#FEF08A" stroke="#3F7A2A" stroke-width="2"/><circle cx="48" cy="49" r="2.8" fill="#1F2A12"/>
+  <circle cx="72" cy="49" r="6.5" fill="#FEF08A" stroke="#3F7A2A" stroke-width="2"/><circle cx="72" cy="49" r="2.8" fill="#1F2A12"/>
+  <path d="M38 39 l13 4 M82 39 l-13 4" stroke="#2F5A1E" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M48 64 q12 9 24 0" fill="none" stroke="#2F5A1E" stroke-width="3.5" stroke-linecap="round"/>
+  <polygon points="54,66 58,75 62,66" fill="#fff" stroke="#2F5A1E" stroke-width="1.8" stroke-linejoin="round"/>
+</svg>`;
+
+ART.goblinChief = `
+<svg viewBox="0 0 160 152" role="img" aria-label="고블린 대장">
+  <path d="M44 62 Q14 92 18 142 Q44 132 58 112 Z" fill="#DC2626" stroke="#7F1D1D" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M116 62 Q146 92 142 142 Q116 132 102 112 Z" fill="#DC2626" stroke="#7F1D1D" stroke-width="3.5" stroke-linejoin="round"/>
+  <rect x="56" y="118" width="17" height="24" rx="7" fill="#5E9E45" stroke="#2F5A1E" stroke-width="3"/>
+  <rect x="87" y="118" width="17" height="24" rx="7" fill="#5E9E45" stroke="#2F5A1E" stroke-width="3"/>
+  <rect x="52" y="136" width="24" height="11" rx="5" fill="#4A2B0F" stroke="#2B1808" stroke-width="2.5"/>
+  <rect x="84" y="136" width="24" height="11" rx="5" fill="#4A2B0F" stroke="#2B1808" stroke-width="2.5"/>
+  <path d="M46 80 Q46 70 58 70 H102 Q114 70 114 80 V118 Q114 127 104 127 H56 Q46 127 46 118 Z" fill="#64748B" stroke="#1E293B" stroke-width="3.5"/>
+  <path d="M50 88 H110 M50 102 H110" stroke="#94A3B8" stroke-width="3"/>
+  <rect x="72" y="96" width="16" height="16" rx="4" fill="url(#dvGold)" stroke="#B45309" stroke-width="2.5"/>
+  <path d="M48 86 Q30 98 34 116" fill="none" stroke="#2F5A1E" stroke-width="18" stroke-linecap="round"/>
+  <path d="M48 86 Q30 98 34 116" fill="none" stroke="#7DC65E" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="35" cy="120" r="10" fill="#7DC65E" stroke="#2F5A1E" stroke-width="3"/>
+  <path d="M112 86 Q128 96 124 108" fill="none" stroke="#2F5A1E" stroke-width="18" stroke-linecap="round"/>
+  <path d="M112 86 Q128 96 124 108" fill="none" stroke="#7DC65E" stroke-width="12" stroke-linecap="round"/>
+  <g transform="rotate(14 130 96)">
+    <rect x="125" y="26" width="10" height="118" rx="5" fill="#8B5A2B" stroke="#4A2B0F" stroke-width="3"/>
+    <path d="M125 42 Q86 48 90 82 Q109 88 125 76 Z" fill="url(#dvSteel)" stroke="#475569" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M135 42 Q174 48 170 82 Q151 88 135 76 Z" fill="url(#dvSteel)" stroke="#475569" stroke-width="3" stroke-linejoin="round"/>
+    <rect x="123" y="70" width="14" height="9" rx="3" fill="url(#dvGold)" stroke="#B45309" stroke-width="2"/>
+    <polygon points="130,26 140,10 140,30" fill="url(#dvSteel)" stroke="#475569" stroke-width="2.5" stroke-linejoin="round"/>
+  </g>
+  <polygon points="50,50 16,28 46,70" fill="#8FD16F" stroke="#2F5A1E" stroke-width="3.5" stroke-linejoin="round"/>
+  <polygon points="110,50 144,28 114,70" fill="#8FD16F" stroke="#2F5A1E" stroke-width="3.5" stroke-linejoin="round"/>
+  <circle cx="80" cy="54" r="32" fill="#8FD16F" stroke="#2F5A1E" stroke-width="3.5"/>
+  <path d="M50 50 Q52 14 80 14 Q108 14 110 50 L102 50 Q98 30 80 30 Q62 30 58 50 Z" fill="url(#dvSteel)" stroke="#475569" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M54 24 Q36 10 26 16 Q38 22 46 38 Z" fill="#FDE68A" stroke="#B45309" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M106 24 Q124 10 134 16 Q122 22 114 38 Z" fill="#FDE68A" stroke="#B45309" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M80 15 Q88 2 104 4 Q92 10 90 22 Z" fill="#EF4444" stroke="#991B1B" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="68" cy="60" r="7.5" fill="#FEE2E2" stroke="#991B1B" stroke-width="2"/><circle cx="68" cy="60" r="3.2" fill="#DC2626"/>
+  <circle cx="92" cy="60" r="7.5" fill="#FEE2E2" stroke="#991B1B" stroke-width="2"/><circle cx="92" cy="60" r="3.2" fill="#DC2626"/>
+  <path d="M57 49 l16 5 M103 49 l-16 5" stroke="#1E293B" stroke-width="4" stroke-linecap="round"/>
+  <path d="M90 68 l12 8" stroke="#2F5A1E" stroke-width="3" stroke-linecap="round"/>
+  <path d="M62 74 Q80 86 98 74" fill="#3F1D0B" stroke="#2F5A1E" stroke-width="3" stroke-linejoin="round"/>
+  <polygon points="62,74 66,86 71,76" fill="#fff" stroke="#2F5A1E" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="89,76 94,86 98,74" fill="#fff" stroke="#2F5A1E" stroke-width="2" stroke-linejoin="round"/>
+</svg>`;
+
+ART.skeleton = `
+<svg viewBox="0 0 120 140" role="img" aria-label="해골 병사">
+  <ellipse cx="60" cy="134" rx="30" ry="5" fill="rgba(20,10,60,.18)"/>
+  <rect x="46" y="94" width="8" height="34" rx="4" fill="#F8FAFC" stroke="#94A3B8" stroke-width="2.5"/>
+  <rect x="66" y="94" width="8" height="34" rx="4" fill="#F8FAFC" stroke="#94A3B8" stroke-width="2.5"/>
+  <ellipse cx="48" cy="130" rx="9" ry="5" fill="#F8FAFC" stroke="#94A3B8" stroke-width="2.5"/>
+  <ellipse cx="72" cy="130" rx="9" ry="5" fill="#F8FAFC" stroke="#94A3B8" stroke-width="2.5"/>
+  <path d="M44 84 H76 L72 100 H48 Z" fill="#F8FAFC" stroke="#94A3B8" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="56" y="62" width="8" height="26" rx="3" fill="#F8FAFC" stroke="#94A3B8" stroke-width="2.5"/>
+  <path d="M38 56 Q60 46 82 56 V78 Q60 86 38 78 Z" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2.5"/>
+  <path d="M44 60 H76 M42 68 H78 M46 76 H74" stroke="#94A3B8" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M40 60 Q30 76 34 94" fill="none" stroke="#94A3B8" stroke-width="10" stroke-linecap="round"/>
+  <path d="M40 60 Q30 76 34 94" fill="none" stroke="#F8FAFC" stroke-width="5" stroke-linecap="round"/>
+  <path d="M80 60 Q92 72 94 86" fill="none" stroke="#94A3B8" stroke-width="10" stroke-linecap="round"/>
+  <path d="M80 60 Q92 72 94 86" fill="none" stroke="#F8FAFC" stroke-width="5" stroke-linecap="round"/>
+  <g transform="rotate(22 95 86)">
+    <rect x="91" y="72" width="6" height="14" rx="3" fill="#7C4A1E" stroke="#4A2B0F" stroke-width="1.8"/>
+    <rect x="82" y="68" width="24" height="6" rx="3" fill="url(#dvGold)" stroke="#B45309" stroke-width="2"/>
+    <polygon points="94,66 97,28 101,24 101,68" fill="url(#dvSteel)" stroke="#64748B" stroke-width="2.2" stroke-linejoin="round"/>
+  </g>
+  <path d="M36 34 Q36 6 60 6 Q84 6 84 34 Q84 44 76 47 V54 Q60 62 44 54 V47 Q36 44 36 34 Z" fill="#FFFFFF" stroke="#94A3B8" stroke-width="3" stroke-linejoin="round"/>
+  <ellipse cx="50" cy="32" rx="7" ry="8" fill="#1E293B"/>
+  <ellipse cx="70" cy="32" rx="7" ry="8" fill="#1E293B"/>
+  <circle cx="50" cy="32" r="2.2" fill="#F87171"/><circle cx="70" cy="32" r="2.2" fill="#F87171"/>
+  <polygon points="60,38 56,46 64,46" fill="#1E293B"/>
+  <path d="M48 51 V56 M54 52 V57 M60 53 V58 M66 52 V57 M72 51 V56" stroke="#64748B" stroke-width="2.2" stroke-linecap="round"/>
+</svg>`;
+
+ART.skeletonCaptain = `
+<svg viewBox="0 0 160 160" role="img" aria-label="해골 기사장">
+  <path d="M44 56 Q12 88 16 148 Q42 140 58 118 Z" fill="#6D28D9" stroke="#3B0F86" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M116 56 Q148 88 144 148 Q118 140 102 118 Z" fill="#6D28D9" stroke="#3B0F86" stroke-width="3.5" stroke-linejoin="round"/>
+  <rect x="58" y="112" width="12" height="36" rx="5" fill="#F8FAFC" stroke="#94A3B8" stroke-width="3"/>
+  <rect x="84" y="112" width="12" height="36" rx="5" fill="#F8FAFC" stroke="#94A3B8" stroke-width="3"/>
+  <ellipse cx="62" cy="150" rx="12" ry="6" fill="#CBD5E1" stroke="#64748B" stroke-width="2.5"/>
+  <ellipse cx="90" cy="150" rx="12" ry="6" fill="#CBD5E1" stroke="#64748B" stroke-width="2.5"/>
+  <path d="M56 100 H88 L84 116 H60 Z" fill="#F8FAFC" stroke="#94A3B8" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="70" y="74" width="10" height="30" rx="4" fill="#F8FAFC" stroke="#94A3B8" stroke-width="2.5"/>
+  <path d="M48 66 Q80 52 112 66 V92 Q80 104 48 92 Z" fill="#E2E8F0" stroke="#64748B" stroke-width="3"/>
+  <path d="M56 72 H104 M52 80 H108 M58 88 H102" stroke="#64748B" stroke-width="3" stroke-linecap="round"/>
+  <g transform="rotate(18 126 96)">
+    <rect x="120" y="84" width="10" height="20" rx="4" fill="#7C4A1E" stroke="#4A2B0F" stroke-width="2.2"/>
+    <rect x="106" y="78" width="38" height="9" rx="4" fill="url(#dvGold)" stroke="#B45309" stroke-width="2.2"/>
+    <polygon points="120,74 128,18 134,10 132,76" fill="url(#dvSteel)" stroke="#475569" stroke-width="3" stroke-linejoin="round"/>
+    <line x1="126" y1="28" x2="123" y2="68" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".85"/>
+  </g>
+  <path d="M14 78 Q38 66 62 78 V112 Q38 136 14 112 Z" fill="url(#dvBlue)" stroke="#1E3A8A" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M38 84 l7 14 l15 1 l-11 11 l3 15 l-14 -8 l-14 8 l3 -15 l-11 -11 l15 -1 z" fill="#FDE68A" stroke="#B45309" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M52 42 Q52 12 80 12 Q108 12 108 42 Q108 52 100 56 V64 Q80 72 60 64 V56 Q52 52 52 42 Z" fill="#FFFFFF" stroke="#94A3B8" stroke-width="3" stroke-linejoin="round"/>
+  <ellipse cx="68" cy="40" rx="8" ry="9" fill="#1E293B"/>
+  <ellipse cx="92" cy="40" rx="8" ry="9" fill="#1E293B"/>
+  <circle cx="68" cy="40" r="3" fill="#F87171"/><circle cx="92" cy="40" r="3" fill="#F87171"/>
+  <polygon points="80,46 75,55 85,55" fill="#1E293B"/>
+  <path d="M66 61 V67 M73 62 V68 M80 63 V69 M87 62 V68 M94 61 V67" stroke="#64748B" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M50 30 Q54 6 80 6 Q106 6 110 30 L102 30 Q98 18 80 18 Q62 18 58 30 Z" fill="url(#dvSteel)" stroke="#475569" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M80 8 Q96 0 114 6 Q100 10 94 20 Z" fill="#EF4444" stroke="#991B1B" stroke-width="2" stroke-linejoin="round"/>
+</svg>`;
+
+ART.flameSpirit = `
+<svg viewBox="0 0 120 130" role="img" aria-label="불꽃령">
+  <ellipse cx="60" cy="122" rx="28" ry="6" fill="rgba(20,10,60,.18)"/>
+  <path d="M60 6 Q88 36 80 62 Q96 48 98 68 Q106 98 76 112 Q86 96 72 88 Q80 108 60 116 Q40 108 48 88 Q34 96 44 112 Q14 98 22 68 Q24 48 40 62 Q32 36 60 6 Z" fill="url(#dvFire)" stroke="#C2410C" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M60 34 Q74 52 70 70 Q80 64 84 76 Q88 96 68 104 Q74 92 62 88 Q66 100 60 106 Q54 100 58 88 Q46 92 52 104 Q32 96 36 76 Q40 64 50 70 Q46 52 60 34 Z" fill="#FFF3B0" opacity=".8"/>
+  <circle cx="48" cy="74" r="6.5" fill="#3B1200"/>
+  <circle cx="74" cy="74" r="6.5" fill="#3B1200"/>
+  <circle cx="45.5" cy="71.5" r="2.2" fill="#fff"/><circle cx="71.5" cy="71.5" r="2.2" fill="#fff"/>
+  <path d="M52 88 q8 7 16 0" fill="none" stroke="#7C2D12" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M8 46 h8 M102 40 h8 M98 100 h8" stroke="#FFB703" stroke-width="3" stroke-linecap="round"/>
+</svg>`;
+
+ART.flameGolem = `
+<svg viewBox="0 0 180 172" role="img" aria-label="불꽃 골렘">
+  <path d="M62 46 Q58 16 76 14 Q76 28 86 24 Q88 8 100 6 Q102 24 112 22 Q120 12 130 18 Q122 34 122 48 Z" fill="url(#dvFire)" stroke="#C2410C" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="50" y="140" width="30" height="26" rx="9" fill="url(#dvRock)" stroke="#1E1B2E" stroke-width="4"/>
+  <rect x="100" y="140" width="30" height="26" rx="9" fill="url(#dvRock)" stroke="#1E1B2E" stroke-width="4"/>
+  <path d="M58 150 l10 6 l-4 8 M110 150 l10 6 l-4 8" stroke="#FF9F1C" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+  <circle cx="42" cy="84" r="24" fill="url(#dvRock)" stroke="#1E1B2E" stroke-width="4"/>
+  <circle cx="138" cy="84" r="24" fill="url(#dvRock)" stroke="#1E1B2E" stroke-width="4"/>
+  <rect x="24" y="96" width="24" height="44" rx="10" fill="url(#dvRock)" stroke="#1E1B2E" stroke-width="4"/>
+  <rect x="132" y="96" width="24" height="44" rx="10" fill="url(#dvRock)" stroke="#1E1B2E" stroke-width="4"/>
+  <circle cx="34" cy="142" r="17" fill="url(#dvRock)" stroke="#1E1B2E" stroke-width="4"/>
+  <circle cx="146" cy="142" r="17" fill="url(#dvRock)" stroke="#1E1B2E" stroke-width="4"/>
+  <path d="M28 140 l8 6 M142 140 l8 6" stroke="#FFB703" stroke-width="3" stroke-linecap="round"/>
+  <path d="M52 66 Q52 56 64 56 H116 Q128 56 128 66 V136 Q128 150 114 150 H66 Q52 150 52 136 Z" fill="url(#dvRock)" stroke="#1E1B2E" stroke-width="4"/>
+  <g fill="none" stroke="#FF7A1A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M66 72 l12 10 l-8 12 l12 8"/>
+    <path d="M114 72 l-10 12 l8 10 l-10 12"/>
+    <path d="M72 128 l14 -8 l10 8 l12 -6"/>
+  </g>
+  <g fill="none" stroke="#FFE066" stroke-width="1.6" stroke-linecap="round">
+    <path d="M66 72 l12 10 l-8 12 l12 8"/>
+    <path d="M114 72 l-10 12 l8 10 l-10 12"/>
+  </g>
+  <circle cx="90" cy="108" r="14" fill="url(#dvFire)" stroke="#C2410C" stroke-width="3"/>
+  <circle cx="90" cy="108" r="6" fill="#FFF7C2"/>
+  <rect x="62" y="34" width="56" height="44" rx="14" fill="url(#dvRock)" stroke="#1E1B2E" stroke-width="4"/>
+  <polygon points="70,52 86,48 86,58 70,58" fill="#FFE066" stroke="#C2410C" stroke-width="2"/>
+  <polygon points="110,52 94,48 94,58 110,58" fill="#FFE066" stroke="#C2410C" stroke-width="2"/>
+  <rect x="78" y="66" width="24" height="6" rx="3" fill="#FF7A1A"/>
+  <path d="M34 78 l8 6 l-6 8 M146 78 l-8 6 l6 8" fill="none" stroke="#FFB703" stroke-width="3.5" stroke-linecap="round"/>
+</svg>`;
+
+ART.gateSentinel = `
+<svg viewBox="0 0 140 162" role="img" aria-label="성문 수문장">
+  <path d="M46 64 Q22 92 26 136 Q42 126 54 112 Z" fill="#4C1D95" stroke="#2E1065" stroke-width="3" stroke-linejoin="round"/>
+  <g transform="rotate(6 112 82)">
+    <rect x="108" y="30" width="7" height="124" rx="3" fill="#7C4A1E" stroke="#4A2B0F" stroke-width="2.5"/>
+    <polygon points="111.5,4 122,32 101,32" fill="url(#dvSteel)" stroke="#475569" stroke-width="2.5" stroke-linejoin="round"/>
+    <rect x="101" y="32" width="21" height="6" rx="3" fill="url(#dvGold)" stroke="#B45309" stroke-width="2"/>
+  </g>
+  <rect x="48" y="118" width="16" height="30" rx="6" fill="#475569" stroke="#1E293B" stroke-width="3"/>
+  <rect x="72" y="118" width="16" height="30" rx="6" fill="#475569" stroke="#1E293B" stroke-width="3"/>
+  <rect x="44" y="142" width="24" height="13" rx="6" fill="#334155" stroke="#0F172A" stroke-width="2.5"/>
+  <rect x="68" y="142" width="24" height="13" rx="6" fill="#334155" stroke="#0F172A" stroke-width="2.5"/>
+  <path d="M40 76 Q40 66 52 66 H82 Q94 66 94 76 V116 Q94 126 84 126 H50 Q40 126 40 116 Z" fill="#64748B" stroke="#1E293B" stroke-width="3.5"/>
+  <path d="M44 84 H90 M44 100 H90" stroke="#94A3B8" stroke-width="3"/>
+  <rect x="58" y="96" width="18" height="18" rx="5" fill="url(#dvPurple)" stroke="#4C1D95" stroke-width="2.5"/>
+  <circle cx="38" cy="74" r="13" fill="#475569" stroke="#1E293B" stroke-width="3"/>
+  <circle cx="96" cy="74" r="13" fill="#475569" stroke="#1E293B" stroke-width="3"/>
+  <path d="M8 84 Q24 76 40 84 V112 Q24 128 8 112 Z" fill="url(#dvPurple)" stroke="#4C1D95" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M24 88 l5 10 l11 1 l-8 8 l2 11 l-10 -6 l-10 6 l2 -11 l-8 -8 l11 -1 z" fill="#FDE68A" stroke="#B45309" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M44 58 Q44 22 68 22 Q92 22 92 58 V64 H44 Z" fill="#64748B" stroke="#1E293B" stroke-width="3.5"/>
+  <rect x="52" y="46" width="32" height="10" rx="4" fill="#0F172A"/>
+  <circle cx="60" cy="51" r="3.2" fill="#F87171"/><circle cx="76" cy="51" r="3.2" fill="#F87171"/>
+  <path d="M68 22 V8" stroke="#334155" stroke-width="4"/>
+  <polygon points="68,2 86,10 68,16" fill="#F472B6" stroke="#BE185D" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M56 66 H80" stroke="#334155" stroke-width="5" stroke-linecap="round"/>
+</svg>`;
+
+ART.dragonKing = `
+<svg viewBox="0 0 230 200" role="img" aria-label="드래곤 대왕">
+  <g stroke="#7F1D1D" stroke-width="3.5" stroke-linejoin="round">
+    <path d="M110 96 Q76 30 24 22 Q44 52 40 92 Q66 80 78 106 Q92 96 110 96 Z" fill="#9F1239"/>
+    <path d="M134 96 Q170 30 220 22 Q200 52 204 92 Q178 80 166 106 Q152 96 134 96 Z" fill="#9F1239"/>
+  </g>
+  <path d="M106 96 Q74 42 34 32 M110 96 Q80 62 46 76 M138 96 Q170 42 210 32 M134 96 Q164 62 198 76" fill="none" stroke="#FCA5A5" stroke-width="2.5" opacity=".55" stroke-linecap="round"/>
+  <path d="M156 152 Q196 168 206 134 Q212 118 198 116 Q190 116 194 128 Q196 138 182 140 Q168 142 150 132 Z" fill="url(#dvDragon)" stroke="#7F1D1D" stroke-width="3.5" stroke-linejoin="round"/>
+  <polygon points="204,112 218,104 210,124" fill="#FDE68A" stroke="#B45309" stroke-width="2.5" stroke-linejoin="round"/>
+  <ellipse cx="124" cy="128" rx="46" ry="50" fill="url(#dvDragon)" stroke="#7F1D1D" stroke-width="4"/>
+  <ellipse cx="116" cy="138" rx="26" ry="34" fill="#FDE68A" stroke="#D97706" stroke-width="2.5"/>
+  <path d="M96 122 H136 M94 136 H138 M97 150 H135" stroke="#D97706" stroke-width="2.5" stroke-linecap="round" opacity=".8"/>
+  <path d="M92 166 q-4 12 6 16 h16 q6 -4 2 -16 z" fill="url(#dvDragon)" stroke="#7F1D1D" stroke-width="3"/>
+  <path d="M136 166 q-4 12 6 16 h16 q6 -4 2 -16 z" fill="url(#dvDragon)" stroke="#7F1D1D" stroke-width="3"/>
+  <path d="M94 182 l4 -8 M102 184 v-8 M146 182 l4 -8 M154 184 v-8" stroke="#FDE68A" stroke-width="3" stroke-linecap="round"/>
+  <path d="M152 96 l14 -10 l-4 18 z M158 116 l14 -8 l-6 16 z" fill="#FDE68A" stroke="#B45309" stroke-width="2"/>
+  <path d="M96 104 Q84 86 86 72 L112 70 Q118 88 120 104 Z" fill="url(#dvDragon)" stroke="#7F1D1D" stroke-width="3.5"/>
+  <path d="M108 44 Q118 16 140 12 Q128 26 124 46 Z" fill="#FDE68A" stroke="#B45309" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M84 40 Q76 16 58 10 Q68 26 70 44 Z" fill="#FDE68A" stroke="#B45309" stroke-width="3" stroke-linejoin="round"/>
+  <ellipse cx="94" cy="64" rx="34" ry="28" fill="url(#dvDragon)" stroke="#7F1D1D" stroke-width="4"/>
+  <path d="M60 66 Q40 68 40 82 Q40 94 58 94 L78 94 Q84 82 76 68 Z" fill="url(#dvDragon)" stroke="#7F1D1D" stroke-width="3.5"/>
+  <ellipse cx="48" cy="76" rx="4" ry="3" fill="#7F1D1D"/>
+  <g>
+    <path d="M78 44 Q72 24 82 16 Q84 28 92 24 Q92 14 102 10 Q100 26 108 24 Q112 16 120 18 Q112 32 112 44 Z" fill="url(#dvFire)" stroke="#C2410C" stroke-width="2.5" stroke-linejoin="round"/>
+    <polygon points="80,46 88,32 96,40 104,30 112,40 120,34 122,48" fill="url(#dvGold)" stroke="#B45309" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="101" cy="42" r="3.5" fill="#EF4444"/>
+  </g>
+  <ellipse cx="80" cy="62" rx="8" ry="7" fill="#FEF08A" stroke="#7F1D1D" stroke-width="2.5"/>
+  <ellipse cx="78" cy="62" rx="2.2" ry="5.5" fill="#1C1917"/>
+  <path d="M68 54 L90 58" stroke="#7F1D1D" stroke-width="4" stroke-linecap="round"/>
+  <path d="M44 88 Q62 102 84 92 Q72 108 52 100 Z" fill="#7F1D1D" stroke="#450A0A" stroke-width="2.5" stroke-linejoin="round"/>
+  <polygon points="50,92 54,100 58,92" fill="#fff"/><polygon points="62,95 66,102 70,94" fill="#fff"/>
+  <path d="M44 90 Q20 78 4 92 Q18 94 10 106 Q28 102 46 98 Z" fill="url(#dvFire)" stroke="#C2410C" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M36 92 Q20 88 12 94 Q22 96 24 100 Z" fill="#FFF7C2"/>
+</svg>`;
+
+ART.bg = {
+  hill: `
+<svg viewBox="0 0 360 230" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <defs><linearGradient id="bgHill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8FD8FF"/><stop offset=".6" stop-color="#D9F4FF"/><stop offset="1" stop-color="#EFFBF0"/></linearGradient></defs>
+  <rect width="360" height="230" fill="url(#bgHill)"/>
+  <circle cx="300" cy="46" r="42" fill="#FFF3B0" opacity=".5"/>
+  <circle cx="300" cy="46" r="28" fill="#FFE066"/>
+  <g fill="#fff" opacity=".9"><ellipse cx="72" cy="46" rx="36" ry="14"/><ellipse cx="100" cy="36" rx="24" ry="13"/><ellipse cx="220" cy="70" rx="26" ry="10"/></g>
+  <path d="M0 190 Q90 96 190 176 Q270 118 360 184 V230 H0 Z" fill="#86EFAC"/>
+  <path d="M0 212 Q110 150 220 206 Q300 170 360 214 V230 H0 Z" fill="#4ADE80"/>
+  <path d="M0 230 V220 Q120 196 240 224 Q300 212 360 226 V230 Z" fill="#22C55E"/>
+  <g fill="#FFF7C2"><circle cx="40" cy="210" r="4"/><circle cx="170" cy="206" r="4"/><circle cx="322" cy="214" r="4"/></g>
+  <g fill="#FF9AA8"><circle cx="70" cy="220" r="3.5"/><circle cx="250" cy="212" r="3.5"/></g>
+</svg>`,
+  bridge: `
+<svg viewBox="0 0 360 230" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <defs><linearGradient id="bgBridge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9BD7FF"/><stop offset="1" stop-color="#E6F7FF"/></linearGradient></defs>
+  <rect width="360" height="230" fill="url(#bgBridge)"/>
+  <circle cx="58" cy="44" r="24" fill="#FFE066"/>
+  <g fill="#fff" opacity=".85"><ellipse cx="250" cy="40" rx="34" ry="12"/><ellipse cx="286" cy="32" rx="22" ry="11"/></g>
+  <path d="M0 150 Q80 110 170 142 Q260 112 360 148 V230 H0 Z" fill="#7DD3FC"/>
+  <path d="M0 168 Q60 158 120 166 M200 160 Q270 150 360 164" stroke="#fff" stroke-width="4" fill="none" opacity=".7" stroke-linecap="round"/>
+  <path d="M0 182 Q70 150 150 178 L150 230 H0 Z" fill="#4ADE80"/>
+  <path d="M210 178 Q290 150 360 182 V230 H210 Z" fill="#4ADE80"/>
+  <path d="M96 190 Q180 150 264 190 L264 230 L96 230 Z" fill="#B45309"/>
+  <g stroke="#7C3A0B" stroke-width="3"><path d="M104 196 L256 196 M110 208 L250 208 M116 220 L244 220" fill="none"/><path d="M130 180 V230 M160 172 V230 M190 168 V230 M220 172 V230 M250 180 V230" fill="none"/></g>
+  <path d="M96 190 Q180 150 264 190" fill="none" stroke="#78350F" stroke-width="8" stroke-linecap="round"/>
+  <path d="M100 182 Q180 142 260 182" fill="none" stroke="#D97706" stroke-width="5" stroke-linecap="round"/>
+</svg>`,
+  forest: `
+<svg viewBox="0 0 360 230" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <defs><linearGradient id="bgForest" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1E2A4A"/><stop offset="1" stop-color="#3B5A7A"/></linearGradient></defs>
+  <rect width="360" height="230" fill="url(#bgForest)"/>
+  <circle cx="296" cy="44" r="26" fill="#E0E7FF"/><circle cx="286" cy="38" r="24" fill="#1E2A4A" opacity=".85"/>
+  <g fill="#fff" opacity=".8"><circle cx="40" cy="30" r="2"/><circle cx="96" cy="52" r="1.6"/><circle cx="160" cy="24" r="2"/><circle cx="226" cy="46" r="1.8"/><circle cx="330" cy="80" r="1.6"/></g>
+  <g fill="#1B2440" stroke="#0F172A" stroke-width="3" stroke-linejoin="round">
+    <path d="M20 230 V120 L44 96 L34 132 L54 148 L36 150 V230 Z"/>
+    <path d="M330 230 V112 L306 90 L318 126 L300 142 L322 146 V230 Z"/>
+    <path d="M120 230 V150 L100 128 L118 144 L132 126 L126 152 V230 Z" opacity=".8"/>
+    <path d="M246 226 V148 L264 128 L250 148 L236 132 L240 152 V226 Z" opacity=".8"/>
+  </g>
+  <path d="M0 214 Q90 190 180 208 Q270 190 360 212 V230 H0 Z" fill="#1F3B4D"/>
+  <path d="M0 224 Q120 206 240 222 Q300 214 360 224 V230 H0 Z" fill="#162C3A"/>
+  <ellipse cx="180" cy="204" rx="120" ry="10" fill="#A5F3FC" opacity=".14"/>
+</svg>`,
+  tower: `
+<svg viewBox="0 0 360 230" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <defs><linearGradient id="bgTower" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7C1D1D"/><stop offset=".55" stop-color="#EA580C"/><stop offset="1" stop-color="#FDBA74"/></linearGradient></defs>
+  <rect width="360" height="230" fill="url(#bgTower)"/>
+  <g fill="#3B0F0F">
+    <path d="M118 230 V92 H148 V230 Z"/>
+    <path d="M212 230 V92 H242 V230 Z"/>
+    <path d="M112 92 L133 58 L154 92 Z"/>
+    <path d="M206 92 L227 58 L248 92 Z"/>
+    <path d="M148 230 V112 H212 V230 Z"/>
+    <path d="M142 112 L180 74 L218 112 Z"/>
+  </g>
+  <g fill="#FDE68A"><rect x="126" y="118" width="10" height="16" rx="5"/><rect x="224" y="118" width="10" height="16" rx="5"/><rect x="172" y="128" width="14" height="22" rx="7"/></g>
+  <path d="M0 208 Q90 194 180 206 Q270 194 360 208 V230 H0 Z" fill="#7C2D12"/>
+  <path d="M0 220 Q120 206 240 220 Q300 212 360 220 V230 H0 Z" fill="#FF7A1A"/>
+  <g fill="#FFE066"><ellipse cx="60" cy="222" rx="16" ry="4"/><ellipse cx="260" cy="218" rx="20" ry="4"/><circle cx="40" cy="80" r="3"/><circle cx="86" cy="48" r="2.4"/><circle cx="300" cy="70" r="3.2"/><circle cx="320" cy="126" r="2.4"/><circle cx="60" cy="140" r="2.2"/></g>
+</svg>`,
+  gate: `
+<svg viewBox="0 0 360 230" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <defs><linearGradient id="bgGate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1E1B4B"/><stop offset=".6" stop-color="#4C1D95"/><stop offset="1" stop-color="#7C3AED"/></linearGradient></defs>
+  <rect width="360" height="230" fill="url(#bgGate)"/>
+  <g fill="#fff" opacity=".85"><circle cx="36" cy="26" r="2"/><circle cx="92" cy="48" r="1.6"/><circle cx="150" cy="20" r="2.2"/><circle cx="226" cy="40" r="1.7"/><circle cx="300" cy="22" r="2"/><circle cx="330" cy="64" r="1.6"/><circle cx="64" cy="82" r="1.6"/></g>
+  <circle cx="310" cy="44" r="24" fill="#FDE68A" opacity=".9"/>
+  <g fill="#312E81" stroke="#A78BFA" stroke-width="4" stroke-linejoin="round">
+    <rect x="64" y="78" width="50" height="152"/>
+    <rect x="246" y="78" width="50" height="152"/>
+    <polygon points="60,80 89,34 118,80"/>
+    <polygon points="242,80 271,34 300,80"/>
+    <rect x="112" y="104" width="136" height="126"/>
+    <path d="M112 104 L180 56 L248 104 Z"/>
+  </g>
+  <g fill="#FDE68A"><rect x="80" y="112" width="12" height="18" rx="6"/><rect x="268" y="112" width="12" height="18" rx="6"/></g>
+  <path d="M140 230 V150 Q180 108 220 150 V230 Z" fill="#1E1B4B" stroke="#C4B5FD" stroke-width="5"/>
+  <path d="M180 128 V230 M150 160 H210 M152 184 H208" stroke="#4C1D95" stroke-width="4" fill="none"/>
+  <circle cx="172" cy="180" r="4" fill="#F59E0B"/><circle cx="188" cy="180" r="4" fill="#F59E0B"/>
+  <ellipse cx="180" cy="226" rx="70" ry="12" fill="#F59E0B" opacity=".3"/>
+</svg>`
+};
+/* =========================================================
+   2. 소리 — Web Audio API 100% 자체 합성 (외부 오디오 파일 0)
+   ---------------------------------------------------------
+   · audio.bgmOn : 배경음악 ON/OFF (div_<이름>_bgm)
+   · audio.want  : 지금 원하는 트랙 ('stage' | 'boss' | 'ending' | null)
+   · 첫 사용자 터치/클릭(keydown) 때 AudioContext unlock 후 자동 재생
+   ========================================================= */
+var audio = {
+  ctx: null, master: null, noiseBuf: null,
+  unlocked: false, bgmOn: true,
+  want: null, track: null, timer: null, step: 0, nextT: 0, holdUntil: 0
+};
+
+function midiToFreq(m){ return 440 * Math.pow(2, (m - 69) / 12); }
+
+function getCtx(){
+  if (audio.ctx) return audio.ctx;
+  var AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  try {
+    audio.ctx = new AC();
+    audio.master = audio.ctx.createGain();
+    audio.master.gain.value = 0.9;
+    audio.master.connect(audio.ctx.destination);
+  } catch(e){ audio.ctx = null; audio.master = null; return null; }
+  return audio.ctx;
+}
+function dest(ctx){ return audio.master || ctx.destination; }
+
+function unlockAudio(){
+  audio.unlocked = true;
+  var ctx = getCtx();
+  if (!ctx) return;
+  try { if (ctx.state === 'suspended' && ctx.resume) ctx.resume(); } catch(e){}
+  applyMusic();
+}
+
+function tone(ctx, freq, t, dur, type, vol, slideTo){
+  try {
+    var osc = ctx.createOscillator();
+    var g = ctx.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.setValueAtTime(freq, t);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol || 0.1), t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g); g.connect(dest(ctx));
+    osc.start(t);
+    osc.stop(t + dur + 0.03);
+  } catch(e){}
+}
+
+function noise(ctx, t, dur, vol, cutoff){
+  try {
+    if (!audio.noiseBuf) {
+      var len = Math.floor(ctx.sampleRate * 0.4);
+      var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      var d = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      audio.noiseBuf = buf;
+    }
+    var src = ctx.createBufferSource(); src.buffer = audio.noiseBuf;
+    var f = ctx.createBiquadFilter();
+    f.type = (cutoff && cutoff >= 1800) ? 'highpass' : 'lowpass';
+    f.frequency.value = cutoff || 1200;
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(Math.max(0.0002, vol || 0.05), t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f); f.connect(g); g.connect(dest(ctx));
+    src.start(t); src.stop(t + dur + 0.02);
+  } catch(e){}
+}
+
+/* ---------- 트랙 정의 (멜로디는 8분음표 64칸 = 8마디 루프) ---------- */
+var TRACKS = {
+  stage: {
+    bpm: 126, spb: 2, lead: 'triangle', leadVol: 0.105,
+    chords: [[48,'maj'],[45,'min'],[41,'maj'],[43,'maj'],[48,'maj'],[45,'min'],[38,'min'],[43,'maj']],
+    melody: [
+      76,79,84,79, 76,79,76,0,
+      84,81,76,81, 84,83,81,0,
+      77,81,84,81, 77,79,81,0,
+      79,83,86,83, 79,81,83,86,
+      88,84,79,84, 88,86,84,0,
+      81,84,88,84, 81,79,76,0,
+      74,77,81,77, 74,76,77,81,
+      79,83,86,91, 89,86,83,0
+    ],
+    arpPat: [0,1,2,3,2,1,2,1], arpOct: 24, arpType: 'triangle', arpVol: 0.045,
+    bass: 'bounce', bassType: 'triangle', bassVol: 0.10,
+    kick: [0,4], snare: [2,6], hat: []
+  },
+  boss: {
+    bpm: 168, spb: 2, lead: 'square', leadVol: 0.06,
+    chords: [[50,'min'],[50,'min'],[46,'maj'],[48,'maj'],[50,'min'],[53,'maj'],[55,'min'],[57,'maj']],
+    melody: [
+      74,77,81,86, 84,81,77,74,
+      74,77,81,86, 88,86,81,0,
+      70,74,77,82, 81,77,74,70,
+      72,76,79,84, 82,79,76,0,
+      81,86,89,86, 81,79,77,76,
+      77,81,84,89, 88,84,81,77,
+      79,82,86,91, 89,86,82,79,
+      81,85,88,93, 91,88,85,81
+    ],
+    arpPat: [0,2,1,2,0,2,3,2], arpOct: 12, arpType: 'square', arpVol: 0.028,
+    bass: 'drive', bassType: 'square', bassVol: 0.045,
+    kick: [0,2,4,6], snare: [2,6], hat: [1,3,5,7]
+  },
+  ending: {
+    bpm: 88, spb: 2, lead: 'triangle', leadVol: 0.10,
+    chords: [[48,'maj'],[45,'min'],[41,'maj'],[43,'maj']],
+    melody: [
+      76,79,84,79, 76,74,72,0,
+      69,72,76,72, 69,67,69,0,
+      65,69,72,69, 77,76,74,72,
+      74,71,67,71, 74,79,0,0
+    ],
+    arpPat: [0,1,2,1,0,1,2,1], arpOct: 24, arpType: 'triangle', arpVol: 0.035,
+    bass: 'bounce', bassType: 'sine', bassVol: 0.07,
+    kick: [], snare: [], hat: []
+  }
+};
+
+function scheduleStep(ctx, T, step, t){
+  var stepDur = (60 / T.bpm) / T.spb;
+  var bar = Math.floor(step / 8) % T.chords.length;
+  var sub = step % 8;
+  var ch = T.chords[bar];
+  var root = ch[0];
+  var quality = ch[1] === 'min' ? [0, 3, 7, 12] : [0, 4, 7, 12];
+  /* 멜로디 */
+  var mn = T.melody[step % T.melody.length];
+  if (mn) tone(ctx, midiToFreq(mn), t, stepDur * 1.7, T.lead, T.leadVol);
+  /* 아르페지오 */
+  if (T.arpPat) {
+    var idx = T.arpPat[sub];
+    tone(ctx, midiToFreq(root + T.arpOct + quality[idx]), t, stepDur * 0.9, T.arpType, T.arpVol);
+  }
+  /* 베이스 */
+  if (T.bass === 'drive') {
+    var bn = root + 12 + ((sub === 4 || sub === 7) ? 12 : 0);
+    tone(ctx, midiToFreq(bn), t, stepDur * 0.85, T.bassType, T.bassVol);
+  } else if (sub === 0 || sub === 4) {
+    tone(ctx, midiToFreq(root + 12), t, stepDur * 1.8, T.bassType, T.bassVol);
+  }
+  /* 드럼 */
+  if (T.kick.indexOf(sub) >= 0) tone(ctx, 150, t, 0.11, 'sine', 0.15, 48);
+  if (T.snare.indexOf(sub) >= 0) noise(ctx, t, 0.085, 0.055, 1400);
+  if (T.hat.indexOf(sub) >= 0) noise(ctx, t, 0.035, 0.022, 4200);
+}
+
+function musicTick(){
+  var ctx = audio.ctx, name = audio.track;
+  if (!ctx || !name) return;
+  var T = TRACKS[name]; if (!T) return;
+  if (ctx.state !== 'running' || document.hidden) { audio.nextT = ctx.currentTime + 0.06; return; }
+  var now = ctx.currentTime;
+  if (audio.nextT < now - 0.6) audio.nextT = now + 0.06;
+  var guard = 0;
+  while (audio.nextT < now + 0.28 && guard++ < 32) {
+    scheduleStep(ctx, T, audio.step, audio.nextT);
+    audio.nextT += (60 / T.bpm) / T.spb;
+    audio.step = (audio.step + 1) % T.melody.length;
+  }
+}
+
+function startTrack(name){
+  var ctx = getCtx();
+  if (!ctx || !TRACKS[name]) return;
+  stopTrack();
+  audio.track = name;
+  audio.step = 0;
+  audio.nextT = ctx.currentTime + 0.06;
+  audio.timer = setInterval(musicTick, 45);
+  musicTick();
+}
+
+function stopTrack(){
+  if (audio.timer) { clearInterval(audio.timer); audio.timer = null; }
+  audio.track = null;
+}
+
+function applyMusic(){
+  if (!audio.bgmOn || !audio.want || !audio.unlocked) { stopTrack(); return; }
+  var ctx = getCtx(); if (!ctx) return;
+  try { if (ctx.state === 'suspended' && ctx.resume) ctx.resume(); } catch(e){}
+  if (Date.now() < audio.holdUntil) return;
+  if (audio.track === audio.want && audio.timer) return;
+  startTrack(audio.want);
+}
+
+/* ---------- 승리 팡파르 (보스 격파 · 공주 구출) ---------- */
+var FANFARE = {
+  bossDown: {
+    notes: [
+      {n:72,t:0,d:.12,v:.08,ty:'square'}, {n:76,t:.11,d:.12,v:.08,ty:'square'}, {n:79,t:.22,d:.12,v:.08,ty:'square'},
+      {n:84,t:.33,d:.28,v:.09,ty:'square'}, {n:79,t:.62,d:.1,v:.07}, {n:84,t:.72,d:.1,v:.07}, {n:88,t:.82,d:.45,v:.09,ty:'square'}
+    ],
+    chords: [ {t:.82, d:.45, notes:[60,64,67,72]} ]
+  },
+  rescue: {
+    notes: [
+      {n:67,t:0,d:.12}, {n:72,t:.12,d:.12}, {n:76,t:.24,d:.12}, {n:79,t:.36,d:.12}, {n:84,t:.48,d:.5},
+      {n:81,t:1.0,d:.12}, {n:83,t:1.12,d:.12}, {n:84,t:1.24,d:.12}, {n:86,t:1.36,d:.12}, {n:88,t:1.48,d:.5},
+      {n:77,t:2.0,d:.12}, {n:81,t:2.12,d:.12}, {n:84,t:2.24,d:.12}, {n:89,t:2.36,d:.5},
+      {n:79,t:2.92,d:.1}, {n:83,t:3.02,d:.1}, {n:86,t:3.12,d:.1}, {n:91,t:3.22,d:.12}, {n:96,t:3.36,d:.85}
+    ],
+    chords: [
+      {t:0, d:.45, notes:[60,64,67]}, {t:1.0, d:.45, notes:[65,69,72]},
+      {t:2.0, d:.45, notes:[65,69,72,77]}, {t:2.92, d:.4, notes:[67,71,74]}, {t:3.36, d:.85, notes:[60,64,67,72]}
+    ]
+  }
+};
+
+function playFanfare(name){
+  if (!audio.bgmOn) return;
+  var ctx = getCtx(); if (!ctx) return;
+  try { if (ctx.state === 'suspended' && ctx.resume) ctx.resume(); } catch(e){}
+  var F = FANFARE[name]; if (!F) return;
+  var t0 = ctx.currentTime + 0.04;
+  F.notes.forEach(function(nn){ tone(ctx, midiToFreq(nn.n), t0 + nn.t, nn.d, nn.ty || 'triangle', nn.v || 0.09); });
+  (F.chords || []).forEach(function(ch){
+    ch.notes.forEach(function(nn){ tone(ctx, midiToFreq(nn), t0 + ch.t, ch.d, 'triangle', 0.055); });
+  });
+}
+
+/* ---------- 효과음 ---------- */
+function sfx(name){
+  var ctx = getCtx(); if (!ctx) return;
+  try { if (ctx.state === 'suspended' && ctx.resume) ctx.resume(); } catch(e){}
+  var t = ctx.currentTime + 0.01;
+  try {
+    if (name === 'click') { tone(ctx, 520, t, .05, 'triangle', .06, 700); }
+    else if (name === 'select') { tone(ctx, 660, t, .08, 'triangle', .09); tone(ctx, 880, t + .07, .12, 'triangle', .09); }
+    else if (name === 'start') { [523,659,784,1047].forEach(function(f,i){ tone(ctx, f, t + i*.07, .14, 'triangle', .09); }); }
+    else if (name === 'attack') { tone(ctx, 900, t, .14, 'sawtooth', .07, 300); noise(ctx, t, .09, .05, 2600); }
+    else if (name === 'crit') { [880,1175,1568].forEach(function(f,i){ tone(ctx, f, t + i*.05, .12, 'square', .045); }); tone(ctx, 1200, t, .2, 'sawtooth', .05, 400); }
+    else if (name === 'hit') { noise(ctx, t, .1, .07, 1200); tone(ctx, 180, t, .12, 'square', .08, 90); }
+    else if (name === 'wrong') { tone(ctx, 300, t, .18, 'sawtooth', .06, 150); tone(ctx, 200, t + .16, .25, 'triangle', .09, 110); }
+    else if (name === 'heart') { tone(ctx, 700, t, .12, 'sine', .09, 380); }
+    else if (name === 'boss') { tone(ctx, 110, t, .85, 'sawtooth', .11, 55); noise(ctx, t, .45, .08, 500); tone(ctx, 165, t + .15, .4, 'square', .05); }
+    else if (name === 'clear') { [523,659,784,1047,1319].forEach(function(f,i){ tone(ctx, f, t + i*.075, .18, 'triangle', .1); }); }
+    else if (name === 'enemyDown') { tone(ctx, 660, t, .09, 'triangle', .09); tone(ctx, 990, t + .08, .16, 'triangle', .09); }
+    else if (name === 'coin') { tone(ctx, 1319, t, .06, 'sine', .07); tone(ctx, 1760, t + .05, .1, 'sine', .07); }
+    else if (name === 'defeat') { [392,330,262,196].forEach(function(f,i){ tone(ctx, f, t + i*.14, .22, 'triangle', .09); }); }
+  } catch(e){}
+}
+/* =========================================================
+   3. 저장소 · 도구 · 문제 생성기
+   ---------------------------------------------------------
+   저장 키: div_<학생이름>_coins / _best_stage / _clears / _hero / _bgm
+   ========================================================= */
+function sanitizeName(s){
+  return String(s == null ? '' : s).replace(/[^0-9A-Za-z가-힣ㄱ-ㅎㅏ-ㅣ]/g, '').slice(0, 10);
+}
+function resolveStudentName(){
+  if (window.GS && typeof window.GS.resolveStudent === 'function'){
+    try { var n = window.GS.resolveStudent(); if (n) return n; } catch(e){}
+  }
+  try {
+    var q = new URLSearchParams(window.location.search).get('student');
+    if (q){ q = sanitizeName(q); if (q) return q; }
+    var s = window.localStorage.getItem('gs_student');
+    if (s){ s = sanitizeName(s); if (s) return s; }
+  } catch(e){}
+  return '게스트';
+}
+var STUDENT = resolveStudentName();
+var KEY_BASE = 'div_' + STUDENT + '_';
+var KEYS = {
+  coins: KEY_BASE + 'coins',
+  bestStage: KEY_BASE + 'best_stage',
+  clears: KEY_BASE + 'clears',
+  hero: KEY_BASE + 'hero',
+  bgm: KEY_BASE + 'bgm'
+};
+
+var store = {
+  get: function(k){ try { return window.localStorage.getItem(k); } catch(e){ return null; } },
+  set: function(k, v){ try { window.localStorage.setItem(k, String(v)); } catch(e){} },
+  num: function(k, d){ var v = this.get(k); if (v === null || v === '') return d; var n = parseInt(v, 10); return isNaN(n) ? d : n; }
+};
+
+function $(id){ return document.getElementById(id); }
+function randInt(a, b){ return a + Math.floor(Math.random() * (b - a + 1)); }
+function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+function shuffle(arr){
+  for (var i = arr.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = arr[i]; arr[i] = arr[j]; arr[j] = t; }
+  return arr;
+}
+
+/* =========================================================
+   4. 스테이지 정의 — 5스테이지 모두 "몬스터 2마리 → 보스"
+   ========================================================= */
+var COIN_BASE = [0, 10, 13, 16, 19, 22];   /* 정답 1개 기본 코인 (스테이지별) */
+var CRIT_BONUS = 3;                          /* 2연속 이상 치명타 보너스 */
+var NORMAL_BONUS = 10;                       /* 일반 몬스터 격파 보너스 */
+var BOSS_BONUS = [0, 30, 35, 40, 45, 50];    /* 보스 격파 보너스 (일반의 3~5배) */
+var CLEAR_BONUS = [0, 15, 20, 25, 30, 50];   /* 스테이지 클리어(공주 구출) 보너스 */
+
+var STAGES = {
+  1: {
+    name: '슬라임 언덕', short: '두 자리 수 ÷ 한 자리 수', theme: 'hill', gen: 's1',
+    normals: [ { art: 'slime', name: '슬라임', hp: 2 }, { art: 'slime', name: '슬라임', hp: 2 } ],
+    boss: { art: 'kingSlime', name: '킹 슬라임', badge: '👑', hp: 3 }
+  },
+  2: {
+    name: '고블린 다리', short: '두 자리 수 ÷ 한 자리 수 (나머지 포함)', theme: 'bridge', gen: 's2',
+    normals: [ { art: 'goblin', name: '고블린', hp: 2 }, { art: 'goblin', name: '고블린', hp: 2 } ],
+    boss: { art: 'goblinChief', name: '고블린 대장', badge: '🪓', hp: 4 }
+  },
+  3: {
+    name: '해골 숲', short: '세 자리 수 ÷ 한 자리 수', theme: 'forest', gen: 's3',
+    normals: [ { art: 'skeleton', name: '해골 병사', hp: 2 }, { art: 'skeleton', name: '해골 병사', hp: 2 } ],
+    boss: { art: 'skeletonCaptain', name: '해골 기사장', badge: '🛡️', hp: 4 }
+  },
+  4: {
+    name: '불꽃 탑', short: '두·세 자리 수 ÷ 몇십', theme: 'tower', gen: 's4',
+    normals: [ { art: 'flameSpirit', name: '불꽃령', hp: 2 }, { art: 'flameSpirit', name: '불꽃령', hp: 2 } ],
+    boss: { art: 'flameGolem', name: '불꽃 골렘', badge: '🔥', hp: 5 }
+  },
+  5: {
+    name: '드래곤 성문', short: '세 자리 수 ÷ 두 자리 수', theme: 'gate', gen: 's5',
+    normals: [ { art: 'gateSentinel', name: '성문 수문장', hp: 2 }, { art: 'gateSentinel', name: '성문 수문장', hp: 2 } ],
+    boss: { art: 'dragonKing', name: '드래곤 대왕', badge: '🐉', hp: 5 }
+  }
+};
+var STAGE_IDS = [1, 2, 3, 4, 5];
+
+/* =========================================================
+   5. 나눗셈 문제 생성기 (실시간 랜덤 · 수학 검증 · 보기 4개)
+   ---------------------------------------------------------
+   모든 문제: a = b × q + r, 0 <= r < b
+     Stage 1: 두 자리 수 ÷ 한 자리 수, 나누어떨어짐
+     Stage 2: 두 자리 수 ÷ 한 자리 수, 나머지 포함 (약 45% 나머지)
+     Stage 3: 세 자리 수 ÷ 한 자리 수, 나누어떨어짐/나머지 혼합
+     Stage 4: 두·세 자리 수 ÷ 몇십(20~90), 나머지 포함
+     Stage 5: 세 자리 수 ÷ 두 자리 수(11~45), 나머지 포함 (약 65% 나머지)
+   ========================================================= */
+function genBase(stageId){
+  var a, b, q, r, qMin, qMax, lo, hi, three;
+  if (stageId === 1) {
+    b = randInt(2, 9);
+    qMin = Math.max(2, Math.ceil(10 / b));
+    qMax = Math.floor(99 / b);
+    q = randInt(qMin, qMax);
+    r = 0; a = b * q;
+  } else if (stageId === 2) {
+    b = randInt(2, 9);
+    r = Math.random() < 0.45 ? 0 : randInt(1, b - 1);
+    qMin = Math.max(2, Math.ceil((10 - r) / b));
+    qMax = Math.floor((99 - r) / b);
+    if (qMin > qMax) { r = 0; qMin = Math.max(2, Math.ceil(10 / b)); qMax = Math.floor(99 / b); }
+    q = randInt(qMin, qMax);
+    a = b * q + r;
+  } else if (stageId === 3) {
+    b = randInt(2, 9);
+    r = Math.random() < 0.5 ? 0 : randInt(1, b - 1);
+    qMin = Math.max(12, Math.ceil((100 - r) / b));
+    qMax = Math.floor((999 - r) / b);
+    q = randInt(qMin, qMax);
+    a = b * q + r;
+  } else if (stageId === 4) {
+    b = randInt(2, 9) * 10;
+    r = Math.random() < 0.45 ? 0 : randInt(1, b - 1);
+    three = Math.random() < 0.55;
+    lo = three ? 100 : 10; hi = three ? 999 : 99;
+    qMin = Math.max(2, Math.ceil((lo - r) / b));
+    qMax = Math.min(9, Math.floor((hi - r) / b));
+    if (qMin > qMax) {
+      r = 0;
+      qMin = Math.max(2, Math.ceil(lo / b));
+      qMax = Math.min(9, Math.floor(hi / b));
+      if (qMin > qMax) { three = true; lo = 100; hi = 999; qMin = Math.max(2, Math.ceil(lo / b)); qMax = Math.min(9, Math.floor(hi / b)); }
+    }
+    q = randInt(qMin, qMax);
+    a = b * q + r;
+  } else {
+    b = randInt(11, 45);
+    r = Math.random() < 0.35 ? 0 : randInt(1, b - 1);
+    qMin = Math.max(3, Math.ceil((100 - r) / b));
+    qMax = Math.min(19, Math.floor((999 - r) / b));
+    if (qMin > qMax) { r = 0; qMin = Math.max(3, Math.ceil(100 / b)); qMax = Math.min(19, Math.floor(999 / b)); }
+    q = randInt(qMin, qMax);
+    a = b * q + r;
+  }
+  return { a: a, b: b, q: q, r: r };
+}
+
+function makeOptions(b, q, r){
+  var opts = [];
+  var seen = {};
+  function addOpt(oq, or){
+    var key = oq + ',' + or;
+    if (seen[key]) return false;
+    if (oq === q && or === r) return false;
+    if (oq < 0 || or < 0 || or >= b) return false;
+    seen[key] = true;
+    opts.push({ q: oq, r: or, key: key });
+    return true;
+  }
+  var cands;
+  if (r === 0) {
+    /* 나누어떨어지는 문제: 몫만 보기 (흔한 실수: 몫 ±1, ±2, ±10) */
+    cands = [[q + 1, 0], [q - 1, 0], [q + 2, 0], [q - 2, 0], [q + 10, 0], [q - 10, 0], [q + 3, 0], [q - 3, 0]];
+  } else {
+    /* 나머지가 있는 문제: 몫·나머지 쌍 (흔한 실수: 몫 ±1, 나머지 ±1/±2, 둘 다 틀림) */
+    cands = [
+      [q, r - 1], [q, r + 1], [q + 1, r], [q - 1, r],
+      [q, r - 2], [q, r + 2], [q + 2, r], [q - 2, r],
+      [q - 1, r + 1], [q + 1, r - 1]
+    ];
+  }
+  shuffle(cands);
+  for (var i = 0; i < cands.length && opts.length < 3; i++){
+    addOpt(cands[i][0], cands[i][1]);
+  }
+  var guard = 0;
+  while (opts.length < 3 && guard++ < 300){
+    var oq = q + randInt(-5, 5);
+    var or = r === 0 ? 0 : randInt(0, b - 1);
+    if (oq < 0) continue;
+    addOpt(oq, or);
+  }
+  var correct = { q: q, r: r, key: q + ',' + r };
+  var all = opts.concat([correct]);
+  shuffle(all);
+  return all;
+}
+
+function makeQuestion(stageId){
+  var base = genBase(stageId);
+  var a = base.a, b = base.b, q = base.q, r = base.r;
+  var answerKey = q + ',' + r;
+  var isRem = r > 0;
+  var raw = makeOptions(b, q, r);
+  var options = raw.map(function(o){
+    var label = isRem ? ('몫 ' + o.q + ' · 나머지 ' + o.r) : String(o.q);
+    var html = isRem
+      ? '<span class="pair"><span>몫 <b>' + o.q + '</b></span><span class="sep">·</span><span>나머지 <b>' + o.r + '</b></span></span>'
+      : '<span class="num">' + o.q + '</span>';
+    return { key: o.key, q: o.q, r: o.r, label: label, html: html, correct: o.key === answerKey };
+  });
+  var hint = isRem
+    ? '검산: ' + b + ' × ' + q + ' + ' + r + ' = ' + a
+    : '검산: ' + b + ' × ' + q + ' = ' + a;
+  return {
+    a: a, b: b, q: q, r: r,
+    key: a + '/' + b,
+    text: a + ' ÷ ' + b + ' = ?',
+    isRem: isRem,
+    answerKey: answerKey,
+    answerLabel: isRem ? ('몫 ' + q + ' · 나머지 ' + r) : String(q),
+    options: options,
+    hint: hint,
+    format: isRem ? '몫과 나머지를 골라요' : '정답을 골라요'
+  };
+}
+
+/* 한 판 내 문제 중복 방지 (state.usedKeys) */
+function genNext(stageId){
+  var qs = null;
+  for (var i = 0; i < 80; i++){
+    var cand = makeQuestion(stageId);
+    if (!state.usedKeys[cand.key]) { qs = cand; break; }
+  }
+  if (!qs) { state.usedKeys = {}; qs = makeQuestion(stageId); }
+  state.usedKeys[qs.key] = true;
+  return qs;
+}
+
+/* =========================================================
+   6. 게임 상태
+   ========================================================= */
+var savedHero = store.get(KEYS.hero);
+var state = {
+  screen: 'title',
+  coins: store.num(KEYS.coins, 0),
+  bestStage: clamp(store.num(KEYS.bestStage, 0), 0, 5),
+  clears: store.num(KEYS.clears, 0),
+  hero: (savedHero === 'boy' || savedHero === 'girl') ? savedHero : '',
+  bgmOn: store.get(KEYS.bgm) !== 'off',
+  /* 이번 모험 */
+  runCoins: 0, runMaxCombo: 0, runCorrect: 0, runWrong: 0, runAttempts: 0,
+  /* 전투 */
+  stageId: 1, seqIdx: 0, enemy: null,
+  hearts: 3, combo: 0, maxCombo: 0,
+  q: null, answered: false, locked: false, ended: false,
+  bossIntroRunning: false, usedKeys: {}, token: 0
+};
+audio.bgmOn = state.bgmOn;
+
+/* =========================================================
+   7. 전투 흐름
+   ========================================================= */
+function addCoins(n){
+  if (!n) return;
+  state.coins += n;
+  store.set(KEYS.coins, state.coins);
+  renderTopbar();
+  popCoin();
+}
+
+function startStage(stageId, keepRun){
+  state.token++;
+  if (!keepRun) { state.runCoins = 0; state.runMaxCombo = 0; state.runCorrect = 0; state.runWrong = 0; state.runAttempts = 0; }
+  state.stageId = stageId;
+  state.seqIdx = 0;
+  state.hearts = 3;
+  state.combo = 0;
+  state.maxCombo = 0;
+  state.usedKeys = {};
+  state.ended = false;
+  state.answered = false;
+  state.locked = false;
+  state.bossIntroRunning = false;
+  state.q = null;
+  state.enemy = null;
+  audio.holdUntil = 0;
+  hideOverlays();
+  $('screen-battle').classList.remove('boss-mode');
+  $('scene').classList.remove('boss-mode');
+  $('bossWarning').hidden = true;
+  $('redFlash').hidden = true;
+  $('bossFlag').hidden = true;
+  $('fxLayer').innerHTML = '';
+  hideSceneFeedback();
+  showScreen('battle');
+  renderBattleBase();
+  spawnEnemy();
+  audio.want = 'stage';
+  applyMusic();
+  showNextQuestion();
+}
+
+function spawnEnemy(){
+  var S = STAGES[state.stageId];
+  var isBoss = state.seqIdx >= S.normals.length;
+  var def = isBoss ? S.boss : S.normals[state.seqIdx];
+  state.enemy = {
+    kind: isBoss ? 'boss' : 'normal',
+    art: def.art, name: def.name, badge: def.badge || '',
+    hp: def.hp, maxHp: def.hp,
+    introDone: !isBoss
+  };
+  renderEnemySlot(true);
+  renderEnemyBar();
+  renderProgress();
+}
+
+function showNextQuestion(){
+  if (state.ended || !state.enemy) return;
+  if (state.enemy.kind === 'boss' && !state.enemy.introDone){
+    if (!state.bossIntroRunning) runBossIntro();
+    return;
+  }
+  state.q = genNext(state.stageId);
+  state.answered = false;
+  state.locked = false;
+  renderQuestion(state.q);
+}
+
+function runBossIntro(){
+  state.bossIntroRunning = true;
+  state.locked = true;
+  var tok = state.token;
+  var e = state.enemy;
+  $('optArea').innerHTML = '';
+  $('qText').textContent = '보스가 나타났다!';
+  $('qFormat').textContent = '⚠️ BOSS 등장';
+  $('qStep').textContent = '잠시만 기다려 주세요';
+  hideSceneFeedback();
+  $('scene').classList.add('boss-mode');
+  $('screen-battle').classList.add('boss-mode');
+  $('bossFlag').hidden = false;
+  $('bossFlagName').textContent = e.name;
+  $('bwName').textContent = e.badge + ' ' + e.name;
+  var warn = $('bossWarning');
+  warn.hidden = false;
+  var flash = $('redFlash');
+  flash.hidden = false;
+  restartAnim($('enemyWrap'), 'enter');
+  renderEnemyBar();
+  audio.want = 'boss';
+  applyMusic();
+  sfx('boss');
+  setTimeout(function(){
+    if (tok !== state.token) return;
+    warn.hidden = true;
+    flash.hidden = true;
+    state.bossIntroRunning = false;
+    if (state.enemy) state.enemy.introDone = true;
+    state.locked = false;
+    showNextQuestion();
+  }, 1600);
+}
+
+function onAnswer(opt, btn){
+  if (state.answered || state.locked || state.ended || !state.q || !opt) return;
+  state.answered = true;
+  state.runAttempts++;
+  var tok = state.token;
+  var q = state.q;
+  var ok = opt.key === q.answerKey;
+  var optEls = $('optArea').querySelectorAll('.opt');
+  for (var i = 0; i < optEls.length; i++){
+    var el = optEls[i];
+    el.disabled = true;
+    var k = el.getAttribute('data-key');
+    if (k === q.answerKey) el.classList.add('correct');
+    else if (el === btn) el.classList.add('wrong');
+    else el.classList.add('dim');
+  }
+  if (ok){
+    state.runCorrect++;
+    state.combo++;
+    if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+    if (state.combo > state.runMaxCombo) state.runMaxCombo = state.combo;
+    var crit = state.combo >= 2;
+    var gain = COIN_BASE[state.stageId] + (crit ? CRIT_BONUS : 0);
+    addCoins(gain);
+    state.runCoins += gain;
+    updateComboUi(true);
+    sfx('attack');
+    restartAnim($('heroWrap'), 'attack');
+    setTimeout(function(){
+      restartAnim($('enemyWrap'), 'hit');
+      sfx(crit ? 'crit' : 'hit');
+      spawnSparks(70, 52);
+    }, 230);
+    if (crit) showBanner('치명타! 💥');
+    floatFx('+' + gain + ' 🪙', 64, 20, '#FFE066');
+    floatFx('-1', 82, 42, '#FFFFFF');
+    showSceneFeedback('ok', '<b>정답! ' + q.a + ' ÷ ' + q.b + ' = ' + q.answerLabel + '</b>' + (crit ? ' · 🔥 치명타!' : ''));
+    state.enemy.hp = Math.max(0, state.enemy.hp - 1);
+    setTimeout(function(){ renderEnemyHp(true); }, 230);
+    setTimeout(function(){
+      if (tok !== state.token) return;
+      if (state.enemy && state.enemy.hp <= 0) enemyDefeated();
+      else showNextQuestion();
+    }, 1050);
+  } else {
+    state.runWrong++;
+    state.combo = 0;
+    updateComboUi(false);
+    sfx('wrong');
+    restartAnim($('enemyWrap'), 'attack');
+    setTimeout(function(){ restartAnim($('heroWrap'), 'hurt'); sfx('heart'); }, 250);
+    state.hearts = Math.max(0, state.hearts - 1);
+    renderHearts(true);
+    floatFx('💔', 28, 28, '#FF6B6B');
+    /* 반격 연출을 잠깐 보여 준 뒤 정답과 검산 힌트를 보여 준다 */
+    setTimeout(function(){
+      if (tok !== state.token) return;
+      showSceneFeedback('bad', '아쉬워요! 정답은 <b>' + q.answerLabel + '</b><span class="hint">' + q.hint + '</span>');
+    }, 420);
+    setTimeout(function(){
+      if (tok !== state.token) return;
+      if (state.hearts <= 0) defeat();
+      else showNextQuestion();
+    }, 2400);
+  }
+}
+
+function enemyDefeated(){
+  state.locked = true;
+  var tok = state.token;
+  var e = state.enemy;
+  var sid = state.stageId;
+  restartAnim($('enemyWrap'), 'dead');
+  if (e.kind === 'normal'){
+    addCoins(NORMAL_BONUS);
+    state.runCoins += NORMAL_BONUS;
+    sfx('enemyDown');
+    showBanner('몬스터 격파! +' + NORMAL_BONUS + '🪙');
+    setTimeout(function(){
+      if (tok !== state.token) return;
+      state.seqIdx++;
+      state.locked = false;
+      hideSceneFeedback();
+      spawnEnemy();
+      showNextQuestion();
+    }, 1000);
+  } else {
+    var bossBonus = BOSS_BONUS[sid];
+    var clearBonus = CLEAR_BONUS[sid];
+    addCoins(bossBonus + clearBonus);
+    state.runCoins += bossBonus + clearBonus;
+    showBanner('보스 격파! 🎉');
+    sfx('clear');
+    audio.want = null;
+    applyMusic();
+    playFanfare('bossDown');
+    state.bestStage = Math.max(state.bestStage, sid);
+    store.set(KEYS.bestStage, state.bestStage);
+    if (sid < 5){
+      setTimeout(function(){
+        if (tok !== state.token) return;
+        state.ended = true;
+        showClearOverlay(bossBonus, clearBonus);
+      }, 1300);
+    } else {
+      state.clears += 1;
+      store.set(KEYS.clears, state.clears);
+      state.bestStage = 5;
+      store.set(KEYS.bestStage, 5);
+      setTimeout(function(){
+        if (tok !== state.token) return;
+        state.ended = true;
+        showEnding();
+      }, 1400);
+    }
+  }
+}
+
+function defeat(){
+  state.token++;
+  state.ended = true;
+  state.locked = true;
+  audio.want = null;
+  applyMusic();
+  sfx('defeat');
+  $('defeatKicker').textContent = 'STAGE ' + state.stageId + ' · ' + STAGES[state.stageId].name;
+  $('defeatOverlay').hidden = false;
+}
+
+function showClearOverlay(bossBonus, clearBonus){
+  var sid = state.stageId;
+  $('clearKicker').textContent = 'STAGE ' + sid + ' 클리어';
+  $('clearTitle').textContent = STAGES[sid].name + ' 클리어!';
+  $('clearBossBonus').textContent = '+' + bossBonus;
+  $('clearStageBonus').textContent = '+' + clearBonus;
+  $('clearCoins').textContent = state.coins;
+  $('btnNextStage').textContent = 'STAGE ' + (sid + 1) + ' · ' + STAGES[sid + 1].name + ' ▶';
+  $('clearOverlay').hidden = false;
+}
+
+function showEnding(){
+  audio.want = 'ending';
+  audio.holdUntil = Date.now() + 3400;
+  stopTrack();
+  playFanfare('rescue');
+  renderEnding();
+  showScreen('ending');
+  setTimeout(function(){
+    if (state.screen === 'ending' && audio.want === 'ending') { audio.holdUntil = 0; applyMusic(); }
+  }, 3450);
+}
+
+function goMap(){
+  state.token++;
+  hideOverlays();
+  state.ended = false;
+  audio.holdUntil = 0;
+  showScreen('map');
+  renderMap();
+  audio.want = 'stage';
+  applyMusic();
+}
+
+function goTitle(){
+  state.token++;
+  hideOverlays();
+  state.ended = false;
+  audio.holdUntil = 0;
+  showScreen('title');
+  renderTitle();
+  audio.want = 'stage';
+  applyMusic();
+}
+/* =========================================================
+   8. 화면 그리기 (DOM)
+   ========================================================= */
+function heroSvg(){
+  return state.hero === 'girl' ? ART.heroGirl : ART.heroBoy;
+}
+
+function showScreen(name){
+  state.screen = name;
+  $('screen-title').hidden = name !== 'title';
+  $('screen-map').hidden = name !== 'map';
+  $('screen-battle').hidden = name !== 'battle';
+  $('screen-ending').hidden = name !== 'ending';
+  try { window.scrollTo(0, 0); } catch(e){}
+}
+
+function hideOverlays(){
+  $('clearOverlay').hidden = true;
+  $('defeatOverlay').hidden = true;
+}
+
+function renderTopbar(){
+  $('coinVal').textContent = state.coins;
+  $('coinPill').setAttribute('aria-label', '보유 코인 ' + state.coins + '개');
+}
+
+function popCoin(){
+  var el = $('coinPill');
+  el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+}
+
+function renderBgmBtn(){
+  $('bgmText').textContent = state.bgmOn ? '음악 ON' : '음악 OFF';
+  $('bgmBtn').classList.toggle('off', !state.bgmOn);
+  $('bgmBtn').setAttribute('aria-pressed', state.bgmOn ? 'true' : 'false');
+  $('bgmBtn').setAttribute('aria-label', state.bgmOn ? '배경음악 끄기 (지금 켜짐)' : '배경음악 켜기 (지금 꺼짐)');
+}
+
+function toast(msg){
+  var el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(function(){ el.classList.remove('show'); }, 1900);
+}
+
+function restartAnim(el, cls){
+  if (!el) return;
+  el.classList.remove('attack', 'hit', 'hurt', 'dead', 'enter', 'victory', 'shake', 'pop', 'bump');
+  void el.offsetWidth;
+  el.classList.add(cls);
+}
+
+/* ---------- 타이틀 ---------- */
+function renderHeroCards(){
+  Array.prototype.forEach.call(document.querySelectorAll('.hero-card'), function(card){
+    var h = card.getAttribute('data-hero');
+    var on = state.hero === h;
+    card.classList.toggle('selected', on);
+    card.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+
+function renderTitle(){
+  renderTopbar();
+  $('titleCoins').textContent = state.coins;
+  $('titleBest').textContent = state.bestStage ? ('STAGE ' + state.bestStage) : '—';
+  $('titleClears').textContent = state.clears;
+  $('pickMsg').hidden = true;
+  renderHeroCards();
+}
+
+/* ---------- 스테이지 지도 ---------- */
+function renderMap(){
+  renderTopbar();
+  $('mapHero').innerHTML = heroSvg();
+  $('mapHeroName').textContent = state.hero === 'girl' ? '여자 용사' : '남자 용사';
+  $('mapBest').textContent = state.bestStage ? ('최고 STAGE ' + state.bestStage + ' / 5') : '최고 STAGE — 아직 없음';
+  $('mapClears').textContent = '👑 공주 구출 ' + state.clears + '번';
+  var wrap = $('stageList');
+  wrap.innerHTML = '';
+  STAGE_IDS.forEach(function(id){
+    var S = STAGES[id];
+    var unlocked = id <= state.bestStage + 1;
+    var cleared = id <= state.bestStage;
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'stage-card s' + id + (cleared ? ' cleared' : '') + (unlocked ? '' : ' locked');
+    b.setAttribute('data-stage', String(id));
+    b.disabled = !unlocked;
+    var status = cleared ? '⭐ 클리어! 다시 도전할 수 있어요'
+      : (unlocked ? '▶ 도전 가능' : ('🔒 STAGE ' + (id - 1) + ' 클리어 후 열려요'));
+    b.setAttribute('aria-label', 'STAGE ' + id + ' ' + S.name + (unlocked ? ' 시작하기' : ' 잠김'));
+    b.innerHTML =
+      '<div class="sc-art" aria-hidden="true">' + (ART[S.boss.art] || '') + '</div>' +
+      '<div class="sc-info">' +
+        '<b><span class="sc-num">STAGE ' + id + '</span>' + S.name + '</b>' +
+        '<small>' + S.short + '</small>' +
+        '<small>' + S.normals[0].name + ' 2마리 → ' + S.boss.badge + ' ' + S.boss.name + '</small>' +
+        '<span class="sc-status">' + status + '</span>' +
+      '</div>' +
+      '<span class="sc-go" aria-hidden="true">' + (unlocked ? '▶' : '🔒') + '</span>';
+    if (unlocked){
+      b.addEventListener('click', function(){ sfx('start'); startStage(id, false); });
+    }
+    wrap.appendChild(b);
+  });
+}
+
+/* ---------- 전투 화면 ---------- */
+function renderHearts(popLost){
+  var el = $('hearts');
+  el.innerHTML = '';
+  for (var i = 0; i < 3; i++){
+    var sp = document.createElement('span');
+    var full = i < state.hearts;
+    sp.className = 'heart' + (full ? '' : ' lost') + (popLost && i === state.hearts ? ' pop' : '');
+    sp.textContent = full ? '❤️' : '🤍';
+    el.appendChild(sp);
+  }
+  el.setAttribute('aria-label', '하트 ' + state.hearts + '개 (3개 중)');
+}
+
+function updateComboUi(bump){
+  var el = $('hudCombo');
+  el.textContent = '🔥 ×' + state.combo;
+  el.classList.remove('bump');
+  el.className = 'hud-combo' + (state.combo >= 5 ? ' hot' : state.combo >= 2 ? ' on' : '');
+  if (bump && state.combo > 0){ void el.offsetWidth; el.classList.add('bump'); }
+}
+
+function renderProgress(){
+  var el = $('progressRow');
+  el.innerHTML = '';
+  var labels = ['몬스터 1', '몬스터 2', '👑 보스'];
+  for (var i = 0; i < 3; i++){
+    var sp = document.createElement('span');
+    var cls = 'ptok' + (i === 2 ? ' boss' : '');
+    if (i < state.seqIdx) cls += ' done';
+    else if (i === state.seqIdx) cls += ' now';
+    sp.className = cls;
+    sp.textContent = i < state.seqIdx ? '✓ ' + labels[i] : labels[i];
+    el.appendChild(sp);
+  }
+}
+
+function renderBattleBase(){
+  var S = STAGES[state.stageId];
+  $('battleStageTag').textContent = 'STAGE ' + state.stageId;
+  $('battleStageName').textContent = S.name;
+  $('sceneBg').innerHTML = ART.bg[S.theme] || '';
+  $('heroWrap').innerHTML = heroSvg();
+  $('enemyWrap').innerHTML = '';
+  $('fxLayer').innerHTML = '';
+  $('qFormat').textContent = '정답을 골라요';
+  $('qText').textContent = '';
+  $('qStep').textContent = '맞힌 문제 ' + state.runCorrect + '개';
+  $('optArea').innerHTML = '';
+  renderHearts(false);
+  updateComboUi(false);
+  renderProgress();
+}
+
+function renderEnemySlot(entering){
+  var e = state.enemy;
+  if (!e) return;
+  $('enemyWrap').innerHTML = ART[e.art] || '';
+  $('screen-battle').classList.toggle('boss-mode', e.kind === 'boss');
+  $('scene').classList.toggle('boss-mode', e.kind === 'boss');
+  $('bossFlag').hidden = e.kind !== 'boss';
+  if (e.kind === 'boss'){
+    $('bossFlagName').textContent = e.name;
+    $('bwName').textContent = e.badge + ' ' + e.name;
+  }
+  if (entering) restartAnim($('enemyWrap'), 'enter');
+}
+
+function renderEnemyBar(){
+  var e = state.enemy;
+  if (!e) return;
+  $('ebBadge').hidden = e.kind !== 'boss';
+  $('ebBadge').textContent = (e.badge || '👑') + ' BOSS';
+  $('ebName').textContent = e.name;
+  renderEnemyHp(false);
+}
+
+function renderEnemyHp(pop){
+  var e = state.enemy;
+  if (!e) return;
+  var box = $('hpHp');
+  box.innerHTML = '';
+  for (var i = 0; i < e.maxHp; i++){
+    var sp = document.createElement('span');
+    sp.className = 'hp-pip' + (i < e.hp ? ' on' : '');
+    box.appendChild(sp);
+  }
+  if (pop && e.hp < e.maxHp){
+    var off = box.children[e.hp];
+    if (off) { void off.offsetWidth; off.classList.add('pop'); }
+  }
+  $('hpCount').textContent = e.hp;
+  box.setAttribute('aria-label', (e.kind === 'boss' ? '보스 ' : '') + e.name + ' 체력 ' + e.hp + ' / ' + e.maxHp);
+}
+
+function renderQuestion(q){
+  $('qFormat').textContent = q.format;
+  $('qStep').textContent = '맞힌 문제 ' + state.runCorrect + '개';
+  $('qText').innerHTML = q.a + ' <span class="qop">÷</span> ' + q.b + ' = <span class="qop">?</span>';
+  hideSceneFeedback();
+  var area = $('optArea');
+  area.innerHTML = '';
+  q.options.forEach(function(o){
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'opt';
+    b.setAttribute('data-key', o.key);
+    b.setAttribute('data-q', String(o.q));
+    b.setAttribute('data-r', String(o.r));
+    b.setAttribute('aria-label', q.isRem ? ('몫 ' + o.q + ', 나머지 ' + o.r) : ('답 ' + o.q));
+    b.innerHTML = o.html;
+    b.addEventListener('click', function(){ onAnswer(o, b); });
+    area.appendChild(b);
+  });
+}
+
+function showSceneFeedback(kind, html){
+  var fb = $('sceneFeedback');
+  fb.className = 'scene-feedback ' + kind;
+  fb.innerHTML = html;
+  fb.hidden = false;
+}
+
+function hideSceneFeedback(){
+  var fb = $('sceneFeedback');
+  if (!fb) return;
+  fb.hidden = true;
+  fb.innerHTML = '';
+}
+
+function floatFx(text, xPct, yPct, color){
+  var layer = $('fxLayer');
+  if (!layer) return;
+  var sp = document.createElement('span');
+  sp.className = 'fx-float';
+  sp.textContent = text;
+  sp.style.left = xPct + '%';
+  sp.style.top = yPct + '%';
+  sp.style.color = color || '#FFE066';
+  sp.style.fontSize = '24px';
+  layer.appendChild(sp);
+  setTimeout(function(){ if (sp.parentNode) sp.parentNode.removeChild(sp); }, 1000);
+}
+
+function showBanner(text){
+  var layer = $('fxLayer');
+  if (!layer) return;
+  Array.prototype.forEach.call(layer.querySelectorAll('.fx-banner'), function(old){ old.parentNode.removeChild(old); });
+  var b = document.createElement('div');
+  b.className = 'fx-banner';
+  b.textContent = text;
+  layer.appendChild(b);
+  setTimeout(function(){ if (b.parentNode) b.parentNode.removeChild(b); }, 1000);
+}
+
+function spawnSparks(xPct, yPct){
+  var layer = $('fxLayer');
+  if (!layer) return;
+  var icons = ['✨', '💥', '⭐', '✦', '💫'];
+  for (var i = 0; i < 6; i++){
+    var sp = document.createElement('span');
+    sp.className = 'fx-spark';
+    sp.textContent = icons[i % icons.length];
+    sp.style.left = (xPct + (Math.random() * 10 - 5)) + '%';
+    sp.style.top = (yPct + (Math.random() * 12 - 6)) + '%';
+    sp.style.setProperty('--dx', (Math.random() * 76 - 38) + 'px');
+    sp.style.setProperty('--dy', (Math.random() * 66 - 46) + 'px');
+    sp.style.animationDelay = (i * 18) + 'ms';
+    layer.appendChild(sp);
+  }
+}
+
+/* ---------- 엔딩 ---------- */
+function fwSvg(c1, c2){
+  var parts = '<circle cx="30" cy="30" r="5" fill="' + c1 + '"/>';
+  for (var i = 0; i < 12; i++){
+    var a = i * Math.PI / 6;
+    var r1 = 8, r2 = (i % 2) ? 21 : 26;
+    var x1 = 30 + Math.cos(a) * r1, y1 = 30 + Math.sin(a) * r1;
+    var x2 = 30 + Math.cos(a) * r2, y2 = 30 + Math.sin(a) * r2;
+    parts += '<line x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '" stroke="' + ((i % 2) ? c1 : c2) + '" stroke-width="3.4" stroke-linecap="round"/>';
+    parts += '<circle cx="' + x2.toFixed(1) + '" cy="' + y2.toFixed(1) + '" r="2.6" fill="' + ((i % 2) ? c2 : c1) + '"/>';
+  }
+  return '<svg viewBox="0 0 60 60" aria-hidden="true">' + parts + '</svg>';
+}
+
+function spawnEndingFx(){
+  var fx = $('endingFx');
+  fx.innerHTML = '';
+  var petals = ['🌸', '🌷', '✨', '💮', '🌟', '💖'];
+  for (var i = 0; i < 12; i++){
+    var sp = document.createElement('span');
+    sp.className = 'petal';
+    sp.textContent = petals[i % petals.length];
+    sp.style.left = (4 + (i * 7.7) % 90) + '%';
+    sp.style.animationDuration = (3.4 + (i % 5) * 0.75) + 's';
+    sp.style.animationDelay = (i * 0.38) + 's';
+    sp.style.fontSize = (13 + (i % 4) * 4) + 'px';
+    fx.appendChild(sp);
+  }
+  var fwColors = [['#FFD43B', '#FF6B9A'], ['#7DD3FC', '#FFE066'], ['#C4B5FD', '#FDE68A']];
+  for (var j = 0; j < 3; j++){
+    var fw = document.createElement('span');
+    fw.className = 'fw fw' + (j + 1);
+    fw.innerHTML = fwSvg(fwColors[j][0], fwColors[j][1]);
+    fx.appendChild(fw);
+  }
+}
+
+function renderEnding(){
+  renderTopbar();
+  $('endingBg').innerHTML = ART.castleOpen;
+  $('endingCast').innerHTML =
+    '<div class="end-hero">' + heroSvg() + '</div>' +
+    '<div class="end-princess">' + ART.princess + '</div>';
+  spawnEndingFx();
+  var stars = clamp(state.hearts, 1, 3);
+  var html = '';
+  for (var i = 0; i < 3; i++) html += (i < stars) ? '★' : '<span class="off">★</span>';
+  $('endingStars').innerHTML = html;
+  $('endingStars').setAttribute('aria-label', '클리어 별 ' + stars + '개 (3개 만점)');
+  $('endRunCoins').textContent = state.runCoins;
+  $('endMaxCombo').textContent = state.runMaxCombo;
+  $('endClears').textContent = state.clears;
+  $('endTotalCoins').textContent = state.coins;
+  $('endBest').textContent = 'STAGE ' + state.bestStage;
+  $('endingSub').textContent = state.clears > 1
+    ? '또 한 번 드래곤 대왕을 물리치고 성 문이 활짝 열렸어요! (공주 구출 ' + state.clears + '번째)'
+    : '드래곤 대왕을 물리치고 성 문이 활짝 열렸어요!';
+  $('princessBubble').textContent = state.clears > 1 ? '또 만나서 반가워요, 용사님! 💖' : '고마워요, 용사님! 💖';
+}
+
+/* =========================================================
+   9. 이벤트 · 시작
+   ========================================================= */
+function bindEvents(){
+  Array.prototype.forEach.call(document.querySelectorAll('.hero-card'), function(card){
+    card.addEventListener('click', function(){
+      var h = card.getAttribute('data-hero');
+      if (h !== 'boy' && h !== 'girl') return;
+      state.hero = h;
+      store.set(KEYS.hero, h);
+      $('pickMsg').hidden = true;
+      renderHeroCards();
+      sfx('select');
+    });
+  });
+
+  $('btnStart').addEventListener('click', function(){
+    if (!state.hero){
+      $('pickMsg').hidden = false;
+      restartAnim($('heroCardBoy'), 'shake');
+      restartAnim($('heroCardGirl'), 'shake');
+      sfx('wrong');
+      toast('먼저 용사를 골라 주세요!');
+      return;
+    }
+    sfx('start');
+    goMap();
+  });
+
+  $('btnMapTitle').addEventListener('click', function(){ sfx('click'); goTitle(); });
+  $('btnToMap').addEventListener('click', function(){ sfx('click'); goMap(); });
+  $('btnClearMap').addEventListener('click', function(){ sfx('click'); goMap(); });
+  $('btnDefeatMap').addEventListener('click', function(){ sfx('click'); goMap(); });
+  $('btnEndingMap').addEventListener('click', function(){ sfx('click'); goMap(); });
+
+  $('btnNextStage').addEventListener('click', function(){
+    sfx('click');
+    if (state.stageId < 5) startStage(state.stageId + 1, true);
+  });
+  $('btnDefeatRetry').addEventListener('click', function(){
+    sfx('start');
+    startStage(state.stageId, true);
+  });
+  $('btnEndingRetry').addEventListener('click', function(){
+    sfx('start');
+    startStage(1, false);
+  });
+
+  $('bgmBtn').addEventListener('click', function(){
+    state.bgmOn = !state.bgmOn;
+    audio.bgmOn = state.bgmOn;
+    store.set(KEYS.bgm, state.bgmOn ? 'on' : 'off');
+    renderBgmBtn();
+    if (state.bgmOn){ applyMusic(); sfx('click'); }
+    else { stopTrack(); }
+  });
+
+  document.addEventListener('keydown', function(e){
+    unlockAudio();
+    if (state.screen === 'battle' && state.q && !state.answered && !state.locked && /^[1-4]$/.test(e.key)){
+      var idx = parseInt(e.key, 10) - 1;
+      var opts = $('optArea').querySelectorAll('.opt');
+      if (opts[idx]) opts[idx].click();
+    }
+    if (e.key === 'Enter'){
+      if (!$('clearOverlay').hidden){ e.preventDefault(); $('btnNextStage').click(); }
+      else if (!$('defeatOverlay').hidden){ e.preventDefault(); $('btnDefeatRetry').click(); }
+    }
+  });
+}
+
+function init(){
+  $('titleArt').innerHTML = ART.titleCastle;
+  $('heroArtBoy').innerHTML = ART.heroBoy;
+  $('heroArtGirl').innerHTML = ART.heroGirl;
+  renderTopbar();
+  renderBgmBtn();
+  if (window.GS && window.GS.bind){
+    try { window.GS.bind(); } catch(e){}
+  } else {
+    var names = document.querySelectorAll('[data-gs-student-name]');
+    for (var i = 0; i < names.length; i++) names[i].textContent = STUDENT;
+    var sb = $('studentBar');
+    if (sb){
+      sb.removeAttribute('data-gs-student-picker');
+      var ch = sb.querySelector('.sb-change');
+      if (ch) ch.style.display = 'none';
+    }
+  }
+  $('portalLink').href = '../index.html?student=' + encodeURIComponent(STUDENT) + '#games';
+  $('btnEndingPortal').href = '../index.html?student=' + encodeURIComponent(STUDENT) + '#games';
+  bindEvents();
+  renderTitle();
+  showScreen('title');
+  audio.want = 'stage';
+}
+init();
+
+window.addEventListener('pointerdown', unlockAudio, {passive: true});
+
+/* 검증용 API */
+window.DIV = {
+  STAGES: STAGES,
+  STAGE_IDS: STAGE_IDS,
+  COIN_BASE: COIN_BASE,
+  CRIT_BONUS: CRIT_BONUS,
+  NORMAL_BONUS: NORMAL_BONUS,
+  BOSS_BONUS: BOSS_BONUS,
+  CLEAR_BONUS: CLEAR_BONUS,
+  genBase: genBase,
+  makeOptions: makeOptions,
+  makeQuestion: makeQuestion,
+  genNext: genNext,
+  state: state,
+  student: STUDENT,
+  keys: KEYS,
+  startStage: startStage,
+  goMap: goMap,
+  goTitle: goTitle,
+  showEnding: showEnding,
+  audioState: function(){
+    var c = audio.ctx;
+    return {
+      unlocked: audio.unlocked,
+      state: c ? c.state : 'none',
+      track: audio.track,
+      want: audio.want,
+      bgmOn: audio.bgmOn,
+      holdUntil: audio.holdUntil
+    };
+  }
+};
+})();
+</script>
+</body>
+</html>

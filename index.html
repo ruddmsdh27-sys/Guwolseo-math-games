@@ -198,6 +198,7 @@ main{ padding:16px 12px calc(28px + env(safe-area-inset-bottom)); display:flex; 
 .game-card.racing .gc-art{ background:linear-gradient(165deg, #A9DEF5 0%, #6FB6FF 55%, #3F7BF6 100%); }
 .game-card.addsub .gc-art{ background:linear-gradient(165deg, #DCF2FF 0%, #FFE9C7 55%, #FF9C7E 100%); }
 .game-card.geometry .gc-art{ background:linear-gradient(165deg, #D7F7EF 0%, #9FE3D8 55%, #3FB3A6 100%); }
+.game-card.division .gc-art{ background:linear-gradient(165deg, #FFE4F0 0%, #D8B4FE 55%, #7C3AED 100%); }
 .gc-emoji{ font-size:44px; line-height:1; filter:drop-shadow(0 4px 0 rgba(0,0,0,.14)); }
 .gc-body{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:3px; }
 .gc-tag{
@@ -208,6 +209,7 @@ main{ padding:16px 12px calc(28px + env(safe-area-inset-bottom)); display:flex; 
 .racing .gc-tag{ background:#DFF0FF; color:#1B4E99; }
 .addsub .gc-tag{ background:#FFE2D8; color:#9A3B1F; }
 .geometry .gc-tag{ background:#D7F7EF; color:#0A6B63; }
+.division .gc-tag{ background:#F3E8FF; color:#5B21B6; }
 .gc-body h2{
   margin:1px 0 0; font-family:'Jua','Pretendard',system-ui,sans-serif; font-weight:800;
   font-size:clamp(19px, 5.2vw, 22px); line-height:1.16; color:var(--ink);
@@ -229,6 +231,7 @@ main{ padding:16px 12px calc(28px + env(safe-area-inset-bottom)); display:flex; 
 .racing .gc-go{ background:var(--purple); box-shadow:0 4px 0 var(--purple-edge); }
 .addsub .gc-go{ background:#FF7A59; box-shadow:0 4px 0 #C4482B; }
 .geometry .gc-go{ background:#0D9488; box-shadow:0 4px 0 #0A6F67; }
+.division .gc-go{ background:#7C3AED; box-shadow:0 4px 0 #4C1D95; }
 
 /* ---------- 설치 ---------- */
 .install-btn{
@@ -366,7 +369,7 @@ main{ padding:16px 12px calc(28px + env(safe-area-inset-bottom)); display:flex; 
         </div>
       </section>
       <section class="grade-section g34" data-grade="34" aria-labelledby="grade34Title">
-        <h3 class="grade-title" id="grade34Title"><span class="grade-badge">3·4학년</span>블록 카트</h3>
+        <h3 class="grade-title" id="grade34Title"><span class="grade-badge">3·4학년</span>카트와 성</h3>
         <div class="games">
           <a class="game-card racing" id="linkRacing" href="racing/index.html">
             <div class="gc-art" aria-hidden="true"><span class="gc-emoji">🏎️</span></div>
@@ -375,6 +378,16 @@ main{ padding:16px 12px calc(28px + env(safe-area-inset-bottom)); display:flex; 
               <h2>블록 레이싱</h2>
               <p class="gc-desc">문제를 풀고 3차선 게이트를 지나 1등으로!</p>
               <div class="gc-stats empty" id="statsRacing">아직 기록이 없어요</div>
+              <span class="gc-go">놀러 가기 ▶</span>
+            </div>
+          </a>
+          <a class="game-card division" id="linkDivision" href="division/index.html">
+            <div class="gc-art" aria-hidden="true"><span class="gc-emoji">⚔️</span></div>
+            <div class="gc-body">
+              <p class="gc-tag">나눗셈 RPG · 3·4학년</p>
+              <h2>나눗셈 성 구출</h2>
+              <p class="gc-desc">몬스터와 보스를 물리치고 공주님을 구해요!</p>
+              <div class="gc-stats empty" id="statsDivision">아직 기록이 없어요</div>
               <span class="gc-go">놀러 가기 ▶</span>
             </div>
           </a>
@@ -573,11 +586,27 @@ main{ padding:16px 12px calc(28px + env(safe-area-inset-bottom)); display:flex; 
     el.innerHTML = '<span>🪙 <b>' + coins + '</b></span><span>👑 최고 <b>' + best + '</b>점</span>';
   }
 
-  /* 네 게임(덧셈·뺄셈, 구구단, 레이싱, 입체도형)에서 모은 코인에서
+  function renderDivisionStats() {
+    var el = $('statsDivision');
+    var prefix = 'div_' + current + '_';
+    var coins = readNum(prefix + 'coins');
+    var bestStage = readNum(prefix + 'best_stage');
+    var clears = readNum(prefix + 'clears');
+    if (coins === 0 && bestStage === 0 && clears === 0) {
+      el.className = 'gc-stats empty';
+      el.textContent = '아직 기록이 없어요 · 성으로 출발!';
+      return;
+    }
+    el.className = 'gc-stats';
+    el.innerHTML = '<span>🪙 <b>' + coins + '</b></span><span>🏰 STAGE <b>' + bestStage + '</b></span><span>👑 구출 <b>' + clears + '</b></span>';
+  }
+
+  /* 다섯 게임(덧셈·뺄셈, 구구단, 레이싱, 입체도형, 나눗셈 성 구출)에서 모은 코인에서
      방 꾸미기에 쓴 코인을 뺀 남은 통합 코인. */
   function readAvailableCoins(name) {
     var earned = readNum('addsub_' + name + '_coins') + readNum('gugudan_' + name + '_coins') +
-      readNum('yorisu_' + name + '_coins') + readNum('geo_' + name + '_coins');
+      readNum('yorisu_' + name + '_coins') + readNum('geo_' + name + '_coins') +
+      readNum('div_' + name + '_coins');
     var spent = readNum('room_' + name + '_spent');
     return Math.max(0, earned - spent);
   }
@@ -588,6 +617,7 @@ main{ padding:16px 12px calc(28px + env(safe-area-inset-bottom)); display:flex; 
     $('linkRacing').href = 'racing/index.html?student=' + q;
     $('linkAddsub').href = 'addsub/index.html?student=' + q;
     $('linkGeometry').href = 'geometry/index.html?student=' + q;
+    $('linkDivision').href = 'division/index.html?student=' + q;
     $('quickRoom').href = 'room/index.html?student=' + q;
     $('quickRank').href = 'ranking/index.html?student=' + q;
     $('quickCoins').textContent = readAvailableCoins(current);
@@ -595,6 +625,7 @@ main{ padding:16px 12px calc(28px + env(safe-area-inset-bottom)); display:flex; 
     renderRacingStats();
     renderAddsubStats();
     renderGeometryStats();
+    renderDivisionStats();
   }
 
   /* ---------- 학년 필터 탭 ---------- */

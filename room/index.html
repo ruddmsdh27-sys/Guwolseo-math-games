@@ -18,7 +18,7 @@
 
 /* =========================================================
    「내 방 꾸미기」 — 구월서 수학게임 코인으로 꾸미는 내 공부방
-   · 코인: addsub + gugudan + yorisu + geo 의 <이름>_coins 합계에서
+   · 코인: addsub + gugudan + yorisu + geo + div 의 <이름>_coins 합계에서
      room_<이름>_spent 를 뺀 만큼 쓸 수 있다. (다른 게임 코인은 절대 건드리지 않음)
    · 저장 키: room_<이름>_spent / room_<이름>_owned / room_<이름>_equipped
    ========================================================= */
@@ -188,6 +188,7 @@ a{ color:inherit; }
 .gc-chip.g-gugudan{ background:#FFF6E0; border-color:#F4DA9C; color:#7A5200; }
 .gc-chip.g-racing{ background:#EAF4FF; border-color:#BCD9FB; color:#1B4E99; }
 .gc-chip.g-geo{ background:#E9FAF6; border-color:#9FE3D2; color:#0A766D; }
+.gc-chip.g-div{ background:#F3E8FF; border-color:#D9C2FA; color:#5B21B6; }
 
 /* ---------- 상점 ---------- */
 .tabs{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; margin-bottom:12px; }
@@ -320,7 +321,7 @@ a{ color:inherit; }
   <section class="panel" aria-labelledby="coinTitle">
     <div class="panel-head">
       <h2 id="coinTitle"><span aria-hidden="true">🪙</span> 내 코인</h2>
-      <p class="panel-note">네 게임에서 모은 코인을 합쳐서 방을 꾸며요. 게임 코인은 그대로 남아 있어요!</p>
+      <p class="panel-note">다섯 게임에서 모은 코인을 합쳐서 방을 꾸며요. 게임 코인은 그대로 남아 있어요!</p>
     </div>
     <div class="coin-hero">
       <span class="lbl">남은 코인</span>
@@ -333,6 +334,7 @@ a{ color:inherit; }
       <div class="gc-chip g-gugudan"><span aria-hidden="true">🪜</span><span class="gc-nm">구구단 계단</span><b class="n" id="gcGugudan">0</b></div>
       <div class="gc-chip g-racing"><span aria-hidden="true">🏎️</span><span class="gc-nm">블록 레이싱</span><b class="n" id="gcRacing">0</b></div>
       <div class="gc-chip g-geo"><span aria-hidden="true">🧊</span><span class="gc-nm">입체도형</span><b class="n" id="gcGeo">0</b></div>
+      <div class="gc-chip g-div"><span aria-hidden="true">⚔️</span><span class="gc-nm">나눗셈 성 구출</span><b class="n" id="gcDiv">0</b></div>
     </div>
   </section>
 
@@ -541,9 +543,10 @@ a{ color:inherit; }
       addsub: num('addsub_' + STUDENT + '_coins'),
       gugudan: num('gugudan_' + STUDENT + '_coins'),
       yorisu: num('yorisu_' + STUDENT + '_coins'),
-      geo: num('geo_' + STUDENT + '_coins')
+      geo: num('geo_' + STUDENT + '_coins'),
+      div: num('div_' + STUDENT + '_coins')
     };
-    var earned = parts.addsub + parts.gugudan + parts.yorisu + parts.geo;
+    var earned = parts.addsub + parts.gugudan + parts.yorisu + parts.geo + parts.div;
     var spent = state.spent;
     return { parts: parts, earned: earned, spent: spent, avail: Math.max(0, earned - spent) };
   }
@@ -1530,6 +1533,7 @@ a{ color:inherit; }
     $('gcGugudan').textContent = c.parts.gugudan;
     $('gcRacing').textContent = c.parts.yorisu;
     $('gcGeo').textContent = c.parts.geo;
+    $('gcDiv').textContent = c.parts.div;
     document.body.setAttribute('data-avail', c.avail);
     document.body.setAttribute('data-earned', c.earned);
     document.body.setAttribute('data-spent', c.spent);
