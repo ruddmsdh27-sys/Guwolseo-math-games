@@ -101,7 +101,16 @@ main{ padding:16px 12px calc(28px + env(safe-area-inset-bottom)); display:flex; 
 .panel-note{ margin:0; font-size:12px; font-weight:700; color:var(--ink-2); }
 
 /* ---------- 학생 고르기 ---------- */
-.stu-chips{ display:flex; flex-wrap:wrap; gap:8px; }
+.stu-chips{ display:flex; flex-wrap:wrap; gap:12px; padding-top:5px; }
+.stu-chip-wrap{ position:relative; display:inline-flex; }
+.stu-del{
+  position:absolute; top:-7px; right:-7px; width:26px; height:26px; border-radius:50%;
+  background:#fff; color:#D6336C; border:2px solid #F3BFD2; padding:0;
+  font:inherit; font-size:16px; font-weight:900; line-height:1;
+  display:flex; align-items:center; justify-content:center;
+  box-shadow:0 2px 0 #F3BFD2;
+}
+.stu-del:active{ transform:translateY(1px); box-shadow:none; }
 .stu-chip{
   display:inline-flex; align-items:center; gap:5px; min-height:46px; padding:0 16px;
   border-radius:999px; border:2.5px solid var(--line); background:var(--chip);
@@ -355,6 +364,8 @@ main{ padding:16px 12px calc(28px + env(safe-area-inset-bottom)); display:flex; 
     var box = $('stuChips');
     box.innerHTML = '';
     window.GS.getStudents().forEach(function (name) {
+      var wrap = document.createElement('span');
+      wrap.className = 'stu-chip-wrap';
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'stu-chip' + (name === current ? ' current' : '');
@@ -362,7 +373,27 @@ main{ padding:16px 12px calc(28px + env(safe-area-inset-bottom)); display:flex; 
       b.setAttribute('aria-pressed', name === current ? 'true' : 'false');
       b.innerHTML = '<span class="sc-ico" aria-hidden="true">' + (name === '게스트' ? '👦' : '🧒') + '</span>' + esc(name);
       b.addEventListener('click', function () { selectStudent(name); });
-      box.appendChild(b);
+      wrap.appendChild(b);
+      if (name !== '게스트') {
+        var x = document.createElement('button');
+        x.type = 'button';
+        x.className = 'stu-del';
+        x.setAttribute('data-student-del', name);
+        x.setAttribute('aria-label', name + ' 친구 지우기');
+        x.setAttribute('title', name + ' 지우기');
+        x.innerHTML = '&times;';
+        x.addEventListener('click', function (e) {
+          e.stopPropagation();
+          window.GS.askRemove(name, function () {
+            current = window.GS.resolveStudent();
+            renderStudentChips();
+            refreshAll();
+            toast(name + ' 친구를 지웠어요');
+          });
+        });
+        wrap.appendChild(x);
+      }
+      box.appendChild(wrap);
     });
   }
 
@@ -484,6 +515,15 @@ main{ padding:16px 12px calc(28px + env(safe-area-inset-bottom)); display:flex; 
     el.classList.toggle('ok', !!ok);
   }
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    /* 새 버전 서비스 워커가 이 페이지를 넘겨받으면(controllerchange) 한 번만 새로 열어
+       새 index.html·student.js로 바로 바뀌게 한다. */
+    var swReloading = false;
+    var hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (swReloading || !hadController) return;
+      swReloading = true;
+      window.location.reload();
+    });
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('sw.js').then(function () {
         return navigator.serviceWorker.ready;

@@ -6,12 +6,16 @@
    · 게임 기록은 각 게임이 gugudan_<학생>_*, yorisu_<학생>_*
      형태의 localStorage 키에 저장한다.
    · 서버 없이 이 기기에서만 동작한다.
+   · v3: 예시 학생 '김서아'가 남아 있던 기기는 처음 한 번만 자동으로
+     청소한다(gs_cleanup_v3). 학생 칩의 × 로 이름을 지울 수도 있다.
    ========================================================= */
 (function () {
   'use strict';
 
   var LS_STUDENT = 'gs_student';
   var LS_LIST = 'gs_students';
+  var LS_CLEANUP = 'gs_cleanup_v3';
+  var REMOVED_ONCE = '김서아';
   var DEFAULT_STUDENT = '게스트';
   var PRESET = ['게스트'];
   var MAX_LEN = 10;
@@ -33,28 +37,35 @@
     return [];
   }
 
+  function cleanList() {
+    var list = [];
+    readList().forEach(function (v) {
+      var c = sanitize(v);
+      if (c && list.indexOf(c) < 0) list.push(c);
+    });
+    return list;
+  }
+
+  function writeList(list) {
+    try { window.localStorage.setItem(LS_LIST, JSON.stringify(list)); } catch (e) {}
+  }
+
   function getStudents() {
-    var out = [];
-    function push(v) {
+    var out = cleanList();
+    PRESET.forEach(function (v) {
       var c = sanitize(v);
       if (c && out.indexOf(c) < 0) out.push(c);
-    }
-    readList().forEach(push);
-    PRESET.forEach(push);
+    });
     return out;
   }
 
   function addStudent(name) {
     var clean = sanitize(name);
     if (!clean) return '';
-    var list = [];
-    readList().forEach(function (v) {
-      var c = sanitize(v);
-      if (c && list.indexOf(c) < 0) list.push(c);
-    });
+    var list = cleanList();
     if (list.indexOf(clean) < 0) {
       list.push(clean);
-      try { window.localStorage.setItem(LS_LIST, JSON.stringify(list)); } catch (e) {}
+      writeList(list);
     }
     return clean;
   }
@@ -69,6 +80,63 @@
     try { window.localStorage.setItem(LS_STUDENT, clean); } catch (e) {}
     return clean;
   }
+
+  /* ---------- 학생 지우기 · v3 1회성 정리 ---------- */
+  function recordKeysOf(name) {
+    var prefixes = ['gugudan_' + name + '_', 'yorisu_' + name + '_'];
+    var hits = [];
+    try {
+      var ls = window.localStorage;
+      for (var i = 0; i < ls.length; i++) {
+        var key = ls.key(i);
+        if (!key) continue;
+        for (var p = 0; p < prefixes.length; p++) {
+          if (key.indexOf(prefixes[p]) === 0) { hits.push(key); break; }
+        }
+      }
+    } catch (e) {}
+    return hits;
+  }
+
+  /* 이 이름으로 저장된 게임 기록(gugudan_<이름>_*, yorisu_<이름>_*)을 모두 지운다. */
+  function removeRecordKeys(name) {
+    var hits = recordKeysOf(name);
+    for (var i = 0; i < hits.length; i++) {
+      try { window.localStorage.removeItem(hits[i]); } catch (e) {}
+    }
+    return hits.length;
+  }
+
+  /* 학생 한 명을 이 기기에서 지운다: 목록·게임 기록, 그리고 그 이름이 지금 학생이면 '게스트'로.
+     게스트는 지우지 않는다. */
+  function removeStudent(name) {
+    var clean = sanitize(name);
+    if (!clean || clean === DEFAULT_STUDENT) return false;
+    var list = cleanList();
+    var idx = list.indexOf(clean);
+    if (idx >= 0) {
+      list.splice(idx, 1);
+      writeList(list);
+    }
+    removeRecordKeys(clean);
+    if (getSaved() === clean) {
+      try { window.localStorage.setItem(LS_STUDENT, DEFAULT_STUDENT); } catch (e) {}
+    }
+    return true;
+  }
+
+  /* v3: 예전 예시 학생 '김서아'가 남아 있던 기기를 딱 한 번 청소한다.
+     gs_cleanup_v3 플래그를 남기므로, 나중에 사용자가 직접 '김서아'를 추가하면 그건 유지된다. */
+  function runCleanupOnce() {
+    try {
+      var ls = window.localStorage;
+      if (ls.getItem(LS_CLEANUP) === '1') return false;
+      var removed = removeStudent(REMOVED_ONCE);
+      ls.setItem(LS_CLEANUP, '1');
+      return removed;
+    } catch (e) { return false; }
+  }
+  runCleanupOnce();
 
   function queryStudent() {
     try {
@@ -110,10 +178,13 @@
     '@keyframes gsPop{from{transform:translateY(10px) scale(.95);opacity:.4}to{transform:none;opacity:1}}',
     '.gs-title{margin:0;font-family:"Jua","Pretendard",system-ui,sans-serif;font-size:22px;font-weight:800;line-height:1.2;display:flex;align-items:center;gap:6px;}',
     '.gs-sub{margin:0;font-size:12.5px;font-weight:700;color:#566688;line-height:1.45;}',
-    '.gs-chips{display:flex;flex-wrap:wrap;gap:7px;}',
+    '.gs-chips{display:flex;flex-wrap:wrap;gap:12px;padding-top:5px;}',
+    '.gs-chip-wrap{position:relative;display:inline-flex;}',
     '.gs-chip{min-height:42px;padding:0 14px;border-radius:999px;border:2px solid #CDE4F0;background:#EAF2FB;color:#223055;font:inherit;font-size:15px;font-weight:800;cursor:pointer;}',
     '.gs-chip.current{border-color:#6842D9;background:#6842D9;color:#fff;}',
     '.gs-chip:active{transform:translateY(1px);}',
+    '.gs-del{position:absolute;top:-7px;right:-7px;width:26px;height:26px;border-radius:50%;background:#fff;color:#D6336C;border:2px solid #F3BFD2;font:inherit;font-size:16px;font-weight:900;line-height:1;display:flex;align-items:center;justify-content:center;padding:0;box-shadow:0 2px 0 #F3BFD2;cursor:pointer;}',
+    '.gs-del:active{transform:translateY(1px);box-shadow:none;}',
     '.gs-form{display:flex;flex-direction:column;gap:8px;margin-top:2px;}',
     '.gs-input{width:100%;height:48px;border-radius:14px;border:2.5px solid #CDE4F0;background:#F4F8FD;color:#223055;font:inherit;font-size:17px;font-weight:700;padding:0 13px;outline:none;}',
     '.gs-input:focus{border-color:#6842D9;background:#fff;}',
@@ -122,6 +193,7 @@
     '.gs-btn{flex:1 1 0;min-height:46px;border-radius:14px;font:inherit;font-size:16px;font-weight:800;cursor:pointer;border:0;}',
     '.gs-btn.ghost{background:#EAF2FB;color:#223055;box-shadow:0 4px 0 #CDE4F0;}',
     '.gs-btn.primary{background:#6842D9;color:#fff;box-shadow:0 4px 0 #4827A8;}',
+    '.gs-btn.danger{background:#D6336C;color:#fff;box-shadow:0 4px 0 #9A1F4B;}',
     '.gs-btn:active{transform:translateY(2px);box-shadow:none;}'
   ].join('\n');
 
@@ -181,6 +253,8 @@
     var box = modal.querySelector('#gsChips');
     box.innerHTML = '';
     getStudents().forEach(function (name) {
+      var wrap = document.createElement('span');
+      wrap.className = 'gs-chip-wrap';
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'gs-chip' + (name === activeName ? ' current' : '');
@@ -188,7 +262,26 @@
       b.setAttribute('aria-pressed', name === activeName ? 'true' : 'false');
       b.innerHTML = (name === DEFAULT_STUDENT ? '👦 ' : '🧒 ') + esc(name);
       b.addEventListener('click', function () { choose(name); });
-      box.appendChild(b);
+      wrap.appendChild(b);
+      if (name !== DEFAULT_STUDENT) {
+        var x = document.createElement('button');
+        x.type = 'button';
+        x.className = 'gs-del';
+        x.setAttribute('data-gs-del', name);
+        x.setAttribute('aria-label', name + ' 친구 지우기');
+        x.setAttribute('title', name + ' 지우기');
+        x.innerHTML = '&times;';
+        x.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var wasActive = name === resolveStudent();
+          askRemove(name, function () {
+            if (wasActive) choose(DEFAULT_STUDENT);
+            else renderChips(resolveStudent());
+          });
+        });
+        wrap.appendChild(x);
+      }
+      box.appendChild(wrap);
     });
   }
 
@@ -223,6 +316,64 @@
     document.documentElement.style.overflow = '';
   }
 
+  /* ---------- 학생 지우기 확인 대화상자 ---------- */
+  var confirmModal = null;
+  var confirmName = '';
+  var confirmCallback = null;
+
+  function buildConfirm() {
+    if (confirmModal) return confirmModal;
+    injectStyles();
+    var wrap = document.createElement('div');
+    wrap.className = 'gs-modal';
+    wrap.id = 'gsConfirm';
+    wrap.hidden = true;
+    wrap.style.zIndex = '220';
+    wrap.innerHTML =
+      '<div class="gs-backdrop" data-gs-cancel></div>' +
+      '<div class="gs-dialog" role="alertdialog" aria-modal="true" aria-labelledby="gsConfirmTitle" aria-describedby="gsConfirmDesc">' +
+        '<h2 class="gs-title" id="gsConfirmTitle"><span aria-hidden="true">🧒</span> 친구를 지울까요?</h2>' +
+        '<p class="gs-sub" id="gsConfirmDesc"></p>' +
+        '<div class="gs-actions">' +
+          '<button class="gs-btn ghost" id="gsConfirmNo" type="button">취소</button>' +
+          '<button class="gs-btn danger" id="gsConfirmYes" type="button">지우기</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    wrap.addEventListener('click', function (e) {
+      if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-gs-cancel')) closeConfirm();
+    });
+    wrap.querySelector('#gsConfirmNo').addEventListener('click', closeConfirm);
+    wrap.querySelector('#gsConfirmYes').addEventListener('click', function () {
+      var name = confirmName;
+      var cb = confirmCallback;
+      closeConfirm();
+      if (name) removeStudent(name);
+      if (typeof cb === 'function') cb(name);
+    });
+    confirmModal = wrap;
+    return confirmModal;
+  }
+
+  function askRemove(name, onRemoved) {
+    var clean = sanitize(name);
+    if (!clean || clean === DEFAULT_STUDENT) return;
+    buildConfirm();
+    confirmName = clean;
+    confirmCallback = typeof onRemoved === 'function' ? onRemoved : null;
+    confirmModal.querySelector('#gsConfirmDesc').textContent =
+      '‘' + clean + '’ 이름과 이 이름의 코인·최고 기록이 이 기기에서 함께 지워져요. 되돌릴 수 없어요.';
+    confirmModal.hidden = false;
+    try { confirmModal.querySelector('#gsConfirmNo').focus(); } catch (e) {}
+  }
+
+  function closeConfirm() {
+    if (!confirmModal) return;
+    confirmModal.hidden = true;
+    confirmName = '';
+    confirmCallback = null;
+  }
+
   /* [data-gs-student-picker] 버튼에 동작을 붙이고, [data-gs-student-name]에 이름을 쓴다. */
   function bind() {
     var name = resolveStudent();
@@ -238,17 +389,22 @@
   }
 
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && modal && !modal.hidden) closePicker();
+    if (e.key !== 'Escape') return;
+    if (confirmModal && !confirmModal.hidden) { closeConfirm(); return; }
+    if (modal && !modal.hidden) closePicker();
   });
 
   window.GS = {
     LS_STUDENT: LS_STUDENT,
     LS_LIST: LS_LIST,
+    LS_CLEANUP: LS_CLEANUP,
     DEFAULT_STUDENT: DEFAULT_STUDENT,
     MAX_LEN: MAX_LEN,
     sanitize: sanitize,
     getStudents: getStudents,
     addStudent: addStudent,
+    removeStudent: removeStudent,
+    askRemove: askRemove,
     setCurrent: setCurrent,
     resolveStudent: resolveStudent,
     pageUrl: pageUrl,
