@@ -229,6 +229,58 @@ a{ color:inherit; }
 }
 .foot{ margin:0; text-align:center; font-size:11.5px; font-weight:700; color:#3D6183; }
 
+/* ---------- 클라우드 상태 배지 · 새로고침 ---------- */
+.cloud-bar{
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px;
+  background:#fff; border:2px solid var(--line); border-radius:16px;
+  padding:8px 10px; box-shadow:0 3px 0 var(--line); min-width:0;
+}
+.cloud-badge{
+  flex:1 1 auto; min-width:0; display:inline-flex; align-items:center; gap:4px;
+  font-size:12.5px; font-weight:800; line-height:1.35; word-break:keep-all;
+}
+.cloud-badge.on{ color:#0A6B63; }
+.cloud-badge.off{ color:#6B520A; }
+.cloud-bar .refresh-btn{
+  flex:0 0 auto; min-height:36px; padding:0 12px; border-radius:999px;
+  background:var(--purple); color:#fff; font-size:12.5px; font-weight:800;
+  box-shadow:0 3px 0 var(--purple-deep); white-space:nowrap;
+}
+.cloud-bar .refresh-btn:active{ transform:translateY(2px); box-shadow:none; }
+.cloud-bar .refresh-btn[disabled]{ opacity:.6; }
+.cloud-updated{ flex:1 0 100%; font-size:11px; font-weight:800; color:#6B7A99; text-align:right; margin-top:-2px; }
+
+/* ---------- 전체 순위 / 이 기기 토글 ---------- */
+.source-toggle{
+  display:flex; gap:6px; padding:4px; border-radius:16px;
+  background:rgba(255,255,255,.72); border:2px solid rgba(255,255,255,.9);
+}
+.source-toggle button{
+  flex:1 1 0; min-width:0; min-height:40px; border-radius:12px;
+  font-size:13px; font-weight:800; color:#36507F; white-space:nowrap;
+}
+.source-toggle button[aria-selected="true"]{ background:var(--navy); color:#fff; box-shadow:0 3px 0 #101B4C; }
+.source-toggle button:active{ transform:translateY(1px); }
+
+/* ---------- 랭킹 카드 저장 버튼 ---------- */
+.card-save-btn{
+  width:100%; display:flex; align-items:center; gap:10px; min-width:0;
+  padding:11px 14px; border-radius:20px; text-align:left; color:#fff;
+  background:linear-gradient(160deg,#6842D9 0%,#4B2BB8 100%);
+  box-shadow:0 5px 0 #3A1E94, 0 10px 18px rgba(24,66,104,.18);
+}
+.card-save-btn:active{ transform:translateY(3px); box-shadow:0 2px 0 #3A1E94; }
+.card-save-btn[disabled]{ opacity:.65; }
+.card-save-btn .cs-ico{ font-size:28px; line-height:1; flex:0 0 auto; filter:drop-shadow(0 2px 0 rgba(0,0,0,.2)); }
+.card-save-btn .cs-text{ display:flex; flex-direction:column; gap:1px; min-width:0; }
+.card-save-btn .cs-text b{ font-family:'Jua',sans-serif; font-weight:400; font-size:17px; line-height:1.2; }
+.card-save-btn .cs-text small{ font-size:11.5px; font-weight:800; color:#E3D9FF; line-height:1.3; }
+.card-msg{
+  margin:-4px 0 0; padding:8px 12px; border-radius:14px;
+  background:#E6FBF4; border:2px solid #9BE4CF; color:#0A6B63;
+  font-size:12px; font-weight:800; text-align:center; word-break:keep-all;
+}
+
 @media (min-width:600px){
   #app{ padding-left:20px; padding-right:20px; }
 }
@@ -266,7 +318,24 @@ a{ color:inherit; }
     </div>
   </section>
 
+  <section class="cloud-bar" id="cloudBar" aria-label="클라우드 연결 상태">
+    <div class="cloud-badge off" id="cloudBadge">📱 이 기기 친구 순위 (클라우드 연결 대기)</div>
+    <button class="refresh-btn" id="refreshBtn" type="button" hidden>🔄 새로고침</button>
+    <div class="cloud-updated" id="cloudUpdated" hidden></div>
+  </section>
+
+  <div class="source-toggle" id="sourceToggle" role="tablist" aria-label="순위 보기 범위" hidden>
+    <button type="button" role="tab" data-source="cloud" aria-selected="true">🌐 전체 순위</button>
+    <button type="button" role="tab" data-source="local" aria-selected="false">📱 이 기기</button>
+  </div>
+
   <div class="tabs" id="tabs" role="tablist" aria-label="순위 종류"></div>
+
+  <button class="card-save-btn" id="cardSaveBtn" type="button">
+    <span class="cs-ico" aria-hidden="true">📸</span>
+    <span class="cs-text"><b>랭킹 카드 이미지 저장</b><small>카톡·인스타 공유용 1080×1350 PNG</small></span>
+  </button>
+  <p class="card-msg" id="cardMsg" hidden></p>
 
   <section class="panel" aria-labelledby="boardTitle">
     <div class="panel-head">
@@ -285,10 +354,11 @@ a{ color:inherit; }
   </section>
 
   <p class="db-note" id="dbNote">💡 지금은 이 기기에 등록된 친구들 순위예요! 무료 DB 연결 시 집에서도 실시간 전체 순위로 확장돼요.</p>
-  <p class="foot">기록은 이 기기에만 저장돼요 · 개인정보 없음</p>
+  <p class="foot" id="foot">기록은 이 기기에만 저장돼요 · 개인정보 없음</p>
 </main>
 
 <script src="../student.js"></script>
+<script src="../cloud.js"></script>
 <script>
 (function () {
   'use strict';
@@ -299,6 +369,7 @@ a{ color:inherit; }
       return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
     });
   }
+  function pad2(n) { return n < 10 ? '0' + n : String(n); }
   function num(key) {
     try {
       var v = window.localStorage.getItem(key);
@@ -312,6 +383,13 @@ a{ color:inherit; }
       var v = window.localStorage.getItem(key);
       return v ? JSON.parse(v) : null;
     } catch (e) { return null; }
+  }
+  function toInt(v) {
+    var n = parseInt(v, 10);
+    return isNaN(n) || n < 0 ? 0 : n;
+  }
+  function fmtTime(d) {
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
   }
 
   /* =========================================================
@@ -340,8 +418,23 @@ a{ color:inherit; }
   }
 
   /* =========================================================
-     2. 기록 읽기 (읽기만 한다)
+     2. 기록 읽기 (로컬 · 읽기만 한다)
      ========================================================= */
+  function contiguousBuilt(raw) {
+    var count = 0;
+    if (Object.prototype.toString.call(raw) === '[object Array]') {
+      for (var mz = 1; mz <= 5; mz++) {
+        var mhit = false;
+        for (var mi = 0; mi < raw.length; mi++) {
+          if (parseInt(raw[mi], 10) === mz) { mhit = true; break; }
+        }
+        if (mhit) count++;
+        else break;
+      }
+    }
+    return count;
+  }
+
   function metricsOf(name) {
     var addC = num('addsub_' + name + '_coins');
     var guC = num('gugudan_' + name + '_coins');
@@ -364,15 +457,7 @@ a{ color:inherit; }
     var diBestStage = num('div_' + name + '_best_stage');
     var diClears = num('div_' + name + '_clears');
     var muStars = Math.min(15, num('mul_' + name + '_stars'));
-    var muBuilt = 0;
-    var muRaw = readJSON('mul_' + name + '_built');
-    if (Object.prototype.toString.call(muRaw) === '[object Array]') {
-      for (var mz = 1; mz <= 5; mz++) {
-        var mhit = false;
-        for (var mi = 0; mi < muRaw.length; mi++) { if (parseInt(muRaw[mi], 10) === mz) { mhit = true; break; } }
-        if (mhit) muBuilt++; else break;
-      }
-    }
+    var muBuilt = contiguousBuilt(readJSON('mul_' + name + '_built'));
 
     var eq = readJSON('room_' + name + '_equipped');
     var pet = (eq && typeof eq === 'object' && typeof eq.pet === 'string') ? eq.pet : '';
@@ -382,7 +467,36 @@ a{ color:inherit; }
       earned: earned, spent: spent, avail: avail,
       addBest: addBest, guBest: guBest, yoClears: yoClears, yoStars: yoStars, geBest: geBest,
       diBestStage: diBestStage, diClears: diClears, muStars: muStars, muBuilt: muBuilt,
-      pet: pet
+      pet: pet, cloud: false
+    };
+  }
+
+  /* Supabase game_scores 한 행을 같은 모양으로 바꾼다. */
+  function cloudMetrics(row) {
+    var addC = toInt(row.addsub_coins);
+    var guC = toInt(row.gugudan_coins);
+    var yoC = toInt(row.racing_coins);
+    var geC = toInt(row.geo_coins);
+    var diC = toInt(row.div_coins);
+    var muC = toInt(row.mul_coins);
+    var sum = addC + guC + yoC + geC + diC + muC;
+    var total = toInt(row.total_coins);
+    if (!total && sum) total = sum;
+    var pet = (typeof row.pet_icon === 'string') ? row.pet_icon : '';
+    return {
+      addC: addC, guC: guC, yoC: yoC, geC: geC, diC: diC, muC: muC,
+      earned: total, spent: 0, avail: total,
+      addBest: toInt(row.addsub_best),
+      guBest: toInt(row.gugudan_best),
+      yoClears: toInt(row.racing_clears),
+      yoStars: null,
+      geBest: toInt(row.geo_best),
+      diBestStage: Math.min(5, toInt(row.div_best_stage)),
+      diClears: toInt(row.div_clears),
+      muStars: Math.min(15, toInt(row.mul_stars)),
+      muBuilt: Math.min(5, toInt(row.mul_built)),
+      pet: pet, cloud: true,
+      updatedAt: row.updated_at || ''
     };
   }
 
@@ -393,7 +507,7 @@ a{ color:inherit; }
     { id: 'total',   label: '종합 코인',  ico: '🪙',
       note: '여섯 게임에서 모은 코인을 모두 더한 순위예요.',
       val: function (m) { return m.earned; }, unit: '코인',
-      sub: function (m) { return '남은 ' + m.avail + '코인'; } },
+      sub: function (m) { return m.cloud ? '여섯 게임 합계' : ('남은 ' + m.avail + '코인'); } },
     { id: 'addsub',  label: '덧셈·뺄셈',  ico: '🎈',
       note: '팡팡 덧셈·뺄셈 최고 점수 순위예요 (4단계 중 가장 높은 기록).',
       val: function (m) { return m.addBest; }, unit: '점',
@@ -405,7 +519,7 @@ a{ color:inherit; }
     { id: 'racing',  label: '블록 레이싱', ico: '🏎️',
       note: '블록 레이싱 완주 횟수 순위예요 (모은 별·코인도 함께 봐요).',
       val: function (m) { return m.yoClears; }, unit: '판',
-      sub: function (m) { return '⭐ ' + m.yoStars + ' · 🪙 ' + m.yoC; } },
+      sub: function (m) { return (m.yoStars == null ? ('🏁 ' + m.yoClears + '판') : ('⭐ ' + m.yoStars)) + ' · 🪙 ' + m.yoC; } },
     { id: 'geo',     label: '입체도형',    ico: '🧊',
       note: '입체도형 챌린지 최고 점수 순위예요 (3개 모드 중 가장 높은 기록).',
       val: function (m) { return m.geBest; }, unit: '점',
@@ -420,7 +534,18 @@ a{ color:inherit; }
       sub: function (m) { return '⭐ ' + m.muStars + '/15 · 🪙 ' + m.muC; } }
   ];
 
-  var state = { tab: 'total' };
+  var CLOUD = !!(window.GSCloud && typeof window.GSCloud.isEnabled === 'function' && window.GSCloud.isEnabled());
+  var state = {
+    tab: 'total',
+    source: CLOUD ? 'cloud' : 'local',
+    cloudRows: null,
+    cloudLoaded: false,
+    cloudError: false,
+    cloudUpdated: '',
+    busy: false,
+    loadPromise: null,
+    lastFetchAt: 0
+  };
 
   /* =========================================================
      4. 펫 미니 아이콘 (내 방 꾸미기에서 장착한 펫)
@@ -518,15 +643,31 @@ a{ color:inherit; }
     return TABS[0];
   }
 
-  function buildRows() {
-    var tab = curTab();
-    return loadStudents().map(function (name) {
-      var m = metricsOf(name);
-      return { name: name, m: m, value: tab.val(m), sub: tab.sub(m) };
-    }).sort(function (a, b) {
+  function sortRows(rows) {
+    rows.sort(function (a, b) {
       if (b.value !== a.value) return b.value - a.value;
       return a.name.localeCompare(b.name, 'ko');
     });
+    return rows;
+  }
+
+  function buildRows() {
+    var tab = curTab();
+    if (state.source === 'cloud' && CLOUD && Array.isArray(state.cloudRows)) {
+      var rows = [];
+      state.cloudRows.forEach(function (row) {
+        if (!row) return;
+        var name = String(row.student_name || '');
+        if (!name || name === '게스트') return;
+        var m = cloudMetrics(row);
+        rows.push({ name: name, m: m, value: tab.val(m), sub: tab.sub(m), cloud: true });
+      });
+      return sortRows(rows);
+    }
+    return sortRows(loadStudents().map(function (name) {
+      var m = metricsOf(name);
+      return { name: name, m: m, value: tab.val(m), sub: tab.sub(m), cloud: false };
+    }));
   }
 
   function renderTabs() {
@@ -547,14 +688,29 @@ a{ color:inherit; }
     });
   }
 
+  function emptyListMessage(rowCount) {
+    if (state.source === 'cloud' && CLOUD) {
+      if (state.cloudError && !state.cloudRows) return '전체 순위를 불러오지 못했어요. 잠시 뒤 🔄 새로고침을 눌러 주세요.';
+      if (!state.cloudLoaded) return '우리 공부방 전체 순위를 불러오는 중이에요…';
+      if (rowCount === 0) return '아직 전체 순위에 등록된 친구가 없어요! 게임을 하고 첫 번째 주인공이 되어 보세요 🏆';
+      return '이 항목의 기록이 있는 친구가 아직 없어요! 다른 탭도 확인해 보세요.';
+    }
+    return '친구가 4명 넘게 모이면 여기에 4등부터 이어서 보여요!';
+  }
+
   function renderBoard() {
     var tab = curTab();
     var rows = buildRows();
 
-    $('boardNote').textContent = tab.note;
+    var note = tab.note;
+    if (state.source === 'cloud' && CLOUD && state.cloudError && state.cloudRows) {
+      note += ' (새로고침에 실패해 이전 순위를 보여 주고 있어요)';
+    }
+    $('boardNote').textContent = note;
     $('listNote').textContent = '시상대 아래 친구들의 순위예요.';
     $('listTitle').textContent = '📋 4등부터 이어서';
     document.body.setAttribute('data-tab', tab.id);
+    document.body.setAttribute('data-source', state.source);
 
     /* ---- 시상대: 2등(왼쪽) · 1등(가운데) · 3등(오른쪽) ---- */
     var podHtml = '';
@@ -590,7 +746,7 @@ a{ color:inherit; }
     var rest = rows.slice(3);
     var listEl = $('rankList');
     if (!rest.length) {
-      listEl.innerHTML = '<p class="list-empty">친구가 4명 넘게 모이면 여기에 4등부터 이어서 보여요!</p>';
+      listEl.innerHTML = '<p class="list-empty">' + esc(emptyListMessage(rows.length)) + '</p>';
     } else {
       var html = '';
       rest.forEach(function (r, i) {
@@ -618,7 +774,493 @@ a{ color:inherit; }
   }
 
   /* =========================================================
-     6. 시작
+     6. 클라우드 상태 배지 · 전체 순위 / 이 기기 토글
+     ========================================================= */
+  function updateCloudUI() {
+    var badge = $('cloudBadge');
+    var refreshBtn = $('refreshBtn');
+    var updated = $('cloudUpdated');
+    var toggle = $('sourceToggle');
+
+    if (CLOUD) {
+      badge.className = 'cloud-badge on';
+      badge.textContent = '🌐 우리 공부방 전체 실시간 순위';
+      refreshBtn.hidden = false;
+      refreshBtn.disabled = !!state.busy;
+      updated.hidden = false;
+      if (state.busy && !state.cloudUpdated) updated.textContent = '불러오는 중…';
+      else if (state.cloudError && !state.cloudUpdated) updated.textContent = '불러오기 실패 · 새로고침을 눌러 주세요';
+      else if (state.cloudUpdated) updated.textContent = '마지막 업데이트 ' + state.cloudUpdated + (state.busy ? ' · 새로고침 중…' : '');
+      else updated.textContent = '아직 업데이트 전';
+      toggle.hidden = false;
+      Array.prototype.forEach.call(toggle.querySelectorAll('button[data-source]'), function (b) {
+        b.setAttribute('aria-selected', b.getAttribute('data-source') === state.source ? 'true' : 'false');
+      });
+    } else {
+      badge.className = 'cloud-badge off';
+      badge.textContent = '📱 이 기기 친구 순위 (클라우드 연결 대기)';
+      refreshBtn.hidden = true;
+      updated.hidden = true;
+      toggle.hidden = true;
+    }
+
+    if (CLOUD && state.source === 'cloud') {
+      $('dbNote').textContent = '🌐 우리 공부방 친구들의 실시간 전체 순위예요. 30초마다 자동으로 새로고침돼요.';
+      $('foot').textContent = '실시간 전체 순위 · 개인정보 없음';
+    } else if (CLOUD) {
+      $('dbNote').textContent = '📱 이 기기에 등록된 친구들 순위예요. 위의 🌐 전체 순위를 누르면 우리 공부방 전체 순위를 볼 수 있어요.';
+      $('foot').textContent = '기록은 이 기기에만 저장돼요 · 개인정보 없음';
+    } else {
+      $('dbNote').textContent = '💡 지금은 이 기기에 등록된 친구들 순위예요! 무료 DB 연결 시 집에서도 실시간 전체 순위로 확장돼요.';
+      $('foot').textContent = '기록은 이 기기에만 저장돼요 · 개인정보 없음';
+    }
+  }
+
+  function refreshCloud(manual) {
+    if (!CLOUD) return Promise.resolve(null);
+    var now = Date.now();
+    if (!manual && state.cloudLoaded && state.lastFetchAt && (now - state.lastFetchAt) < 4000) {
+      return Promise.resolve(state.cloudRows);
+    }
+    if (state.busy) return state.loadPromise;
+    state.busy = true;
+    state.cloudError = false;
+    state.lastFetchAt = now;
+    updateCloudUI();
+    if (state.source === 'cloud') renderBoard();
+
+    state.loadPromise = window.GSCloud.fetchRanking().then(function (rows) {
+      state.busy = false;
+      if (rows === null || typeof rows === 'undefined') {
+        state.cloudError = true;
+      } else {
+        state.cloudRows = rows;
+        state.cloudLoaded = true;
+        state.cloudError = false;
+        state.cloudUpdated = fmtTime(new Date());
+      }
+      updateCloudUI();
+      renderBoard();
+      return rows;
+    }, function () {
+      state.busy = false;
+      state.cloudError = true;
+      updateCloudUI();
+      renderBoard();
+      return null;
+    });
+    return state.loadPromise;
+  }
+
+  function setSource(src) {
+    if (src !== 'cloud' && src !== 'local') return;
+    if (src === 'cloud' && !CLOUD) return;
+    if (state.source === src) return;
+    state.source = src;
+    updateCloudUI();
+    renderTabs();
+    renderBoard();
+    if (src === 'cloud' && CLOUD && !state.cloudRows && !state.busy) refreshCloud(false);
+  }
+
+  /* =========================================================
+     7. 랭킹 카드 이미지 (1080×1350 PNG · 카톡/인스타 공유용)
+     ========================================================= */
+  var PET_EMOJI = {
+    pet_cat: '🐱', pet_dog: '🐶', pet_capybara: '🦫', pet_quokka: '🐹', pet_unicorn: '🦄'
+  };
+  var CARD_W = 1080;
+  var CARD_H = 1350;
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    var rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  function fitFont(ctx, text, maxWidth, size, family) {
+    var s = size;
+    ctx.font = '400 ' + s + 'px ' + family;
+    while (s > 16 && ctx.measureText(text).width > maxWidth) {
+      s -= 2;
+      ctx.font = '400 ' + s + 'px ' + family;
+    }
+    return s;
+  }
+
+  function trimText(ctx, text, maxWidth) {
+    var t = String(text == null ? '' : text);
+    if (ctx.measureText(t).width <= maxWidth) return t;
+    while (t.length > 1 && ctx.measureText(t + '…').width > maxWidth) t = t.slice(0, -1);
+    return t + '…';
+  }
+
+  function drawRankingCard() {
+    var tab = curTab();
+    var rows = buildRows();
+    var canvas = document.createElement('canvas');
+    canvas.width = CARD_W;
+    canvas.height = CARD_H;
+    var ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('canvas 2d context unavailable');
+
+    var JUA = '"Jua", "Noto Sans CJK KR", "Malgun Gothic", sans-serif';
+    var SANS = '"Noto Sans CJK KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
+    var EMOJI = '"Noto Color Emoji", "Apple Color Emoji", ' + SANS;
+    var now = new Date();
+    var isCloudView = !!(state.source === 'cloud' && CLOUD && state.cloudRows);
+
+    /* --- 바깥 배경 --- */
+    var bg = ctx.createLinearGradient(0, 0, 0, CARD_H);
+    bg.addColorStop(0, '#16235C');
+    bg.addColorStop(0.5, '#1E3A8A');
+    bg.addColorStop(1, '#3F7BF6');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, CARD_W, CARD_H);
+    ctx.fillStyle = 'rgba(255,255,255,.10)';
+    for (var py = 24; py < CARD_H; py += 44) {
+      for (var px = (Math.floor(py / 44) % 2 ? 48 : 26); px < CARD_W; px += 44) {
+        ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.fillStyle = 'rgba(255,212,59,.20)';
+    ctx.beginPath(); ctx.arc(CARD_W - 90, 96, 168, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.10)';
+    ctx.beginPath(); ctx.arc(70, CARD_H - 60, 190, 0, Math.PI * 2); ctx.fill();
+
+    /* --- 안쪽 카드 --- */
+    ctx.save();
+    ctx.shadowColor = 'rgba(6,16,56,.35)';
+    ctx.shadowBlur = 40;
+    ctx.shadowOffsetY = 16;
+    ctx.fillStyle = '#FFFDF6';
+    roundRectPath(ctx, 44, 44, CARD_W - 88, CARD_H - 88, 56);
+    ctx.fill();
+    ctx.restore();
+
+    /* --- 상단 파란 헤더 띠 --- */
+    var headerGrad = ctx.createLinearGradient(0, 44, 0, 326);
+    headerGrad.addColorStop(0, '#16235C');
+    headerGrad.addColorStop(0.55, '#1E3A8A');
+    headerGrad.addColorStop(1, '#3F7BF6');
+    ctx.save();
+    roundRectPath(ctx, 44, 44, CARD_W - 88, 282, 56);
+    ctx.clip();
+    ctx.fillStyle = headerGrad;
+    ctx.fillRect(44, 44, CARD_W - 88, 282);
+    ctx.fillStyle = 'rgba(255,212,59,.25)';
+    ctx.beginPath(); ctx.arc(CARD_W - 130, 86, 110, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#BFD8FF';
+    ctx.font = '800 28px ' + SANS;
+    ctx.fillText('구월서 공부방 · 구월서 수학게임', 96, 108);
+
+    ctx.fillStyle = '#FFFFFF';
+    var title = tab.label + ' 랭킹';
+    fitFont(ctx, title, 860, 68, JUA);
+    ctx.fillText(title, 96, 190);
+
+    var scopeText = isCloudView ? '🌐 우리 공부방 전체 순위' : '📱 이 기기 친구 순위';
+    ctx.font = '800 28px ' + SANS;
+    var sw = ctx.measureText(scopeText).width + 46;
+    ctx.fillStyle = 'rgba(255,255,255,.18)';
+    roundRectPath(ctx, 96, 222, sw, 54, 27);
+    ctx.fill();
+    ctx.fillStyle = '#EAF3FF';
+    ctx.fillText(scopeText, 119, 259);
+
+    var dateText = now.getFullYear() + '.' + pad2(now.getMonth() + 1) + '.' + pad2(now.getDate()) +
+      ' ' + pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + ' 기준';
+    ctx.textAlign = 'right';
+    ctx.font = '800 26px ' + SANS;
+    ctx.fillStyle = '#DCE9FF';
+    ctx.fillText(dateText, CARD_W - 96, 258);
+
+    /* --- 시상대 --- */
+    var medalColors = [
+      { main: '#FFD43B', deep: '#C79200' },
+      { main: '#D6E0EE', deep: '#8798B3' },
+      { main: '#F0C39A', deep: '#B07845' }
+    ];
+    var podiumY = 785;
+    var slots = [1, 0, 2];
+    var colX = [250, 540, 830];
+    var blockH = [135, 175, 115];
+
+    for (var s = 0; s < 3; s++) {
+      var idx = slots[s];
+      var place = idx + 1;
+      var cx = colX[s];
+      var r = rows[idx];
+      var bh = blockH[s];
+      var blockTop = podiumY - bh;
+
+      if (!r) {
+        ctx.strokeStyle = '#DCE7F5';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([10, 8]);
+        ctx.beginPath();
+        ctx.arc(cx, blockTop - 84, 54, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 0.28;
+        ctx.fillStyle = medalColors[idx].main;
+        roundRectPath(ctx, cx - 140, blockTop, 280, bh, 22);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#8FA3BF';
+        ctx.font = '400 38px ' + JUA;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('빈 자리', cx, blockTop + bh / 2);
+        ctx.textBaseline = 'alphabetic';
+        continue;
+      }
+
+      var col = medalColors[idx];
+
+      /* 블록 */
+      ctx.fillStyle = col.deep;
+      roundRectPath(ctx, cx - 140, blockTop + 8, 280, bh, 22);
+      ctx.fill();
+      ctx.fillStyle = col.main;
+      roundRectPath(ctx, cx - 140, blockTop, 280, bh - 6, 22);
+      ctx.fill();
+
+      /* 블록 안 순위 · 점수 */
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = (place === 1) ? '#FFFFFF' : '#FFFFFF';
+      ctx.font = '400 ' + (bh >= 150 ? 54 : 46) + 'px ' + JUA;
+      ctx.fillText(place + '위', cx, blockTop + bh * 0.40);
+      ctx.font = '400 30px ' + JUA;
+      ctx.fillText(trimText(ctx, r.value + tab.unit, 240), cx, blockTop + bh * 0.76);
+      ctx.textBaseline = 'alphabetic';
+
+      /* 아바타 */
+      var avatarY = blockTop - 84;
+      ctx.beginPath();
+      ctx.arc(cx, avatarY, 54, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = col.main;
+      ctx.stroke();
+
+      var petEmoji = PET_EMOJI[r.m.pet] || '';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (petEmoji) {
+        ctx.font = '58px ' + EMOJI;
+        ctx.fillText(petEmoji, cx, avatarY + 3);
+      } else {
+        ctx.fillStyle = '#6842D9';
+        ctx.font = '400 54px ' + JUA;
+        ctx.fillText(r.name.slice(0, 1), cx, avatarY + 3);
+      }
+      ctx.textBaseline = 'alphabetic';
+
+      /* 1등 왕관 */
+      if (place === 1) {
+        ctx.fillStyle = '#FFD43B';
+        ctx.strokeStyle = '#C79200';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(cx - 34, avatarY - 58);
+        ctx.lineTo(cx - 40, avatarY - 98);
+        ctx.lineTo(cx - 17, avatarY - 76);
+        ctx.lineTo(cx, avatarY - 108);
+        ctx.lineTo(cx + 17, avatarY - 76);
+        ctx.lineTo(cx + 40, avatarY - 98);
+        ctx.lineTo(cx + 34, avatarY - 58);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      /* 이름 */
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#223055';
+      ctx.font = '400 38px ' + JUA;
+      ctx.fillText(trimText(ctx, r.name, 250), cx, blockTop - 16);
+    }
+
+    /* --- 4등~ 10등 목록 --- */
+    var listTop = 830;
+    var rest = rows.slice(3, 10);
+    if (!rows.length) {
+      ctx.fillStyle = '#F6FAFF';
+      roundRectPath(ctx, 90, listTop + 10, CARD_W - 180, 160, 26);
+      ctx.fill();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#566688';
+      ctx.font = '400 40px ' + JUA;
+      ctx.fillText('아직 순위를 기다리고 있어요!', CARD_W / 2, listTop + 86);
+      ctx.font = '800 27px ' + SANS;
+      ctx.fillText('첫 게임을 하고 1등을 차지해 보세요!', CARD_W / 2, listTop + 132);
+    } else if (!rest.length) {
+      ctx.fillStyle = '#F6FAFF';
+      roundRectPath(ctx, 90, listTop + 10, CARD_W - 180, 130, 26);
+      ctx.fill();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#566688';
+      ctx.font = '800 29px ' + SANS;
+      ctx.fillText('친구가 4명 넘게 모이면 여기에 4등부터 이어서 보여요!', CARD_W / 2, listTop + 86);
+    } else {
+      var rowH = 48;
+      var gap = 6;
+      for (var k = 0; k < rest.length; k++) {
+        var rr = rest[k];
+        var place2 = k + 4;
+        var y = listTop + k * (rowH + gap);
+
+        ctx.fillStyle = '#F6FAFF';
+        roundRectPath(ctx, 84, y, CARD_W - 168, rowH, 18);
+        ctx.fill();
+
+        ctx.fillStyle = '#EAF2FB';
+        ctx.beginPath();
+        ctx.arc(124, y + rowH / 2, 19, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#3E5175';
+        ctx.font = '400 26px ' + JUA;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(place2), 124, y + rowH / 2 + 2);
+        ctx.textBaseline = 'alphabetic';
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#223055';
+        ctx.font = '400 31px ' + JUA;
+        ctx.fillText(trimText(ctx, rr.name, 340), 158, y + 28);
+        ctx.fillStyle = '#6B7A99';
+        ctx.font = '800 17px ' + SANS;
+        ctx.fillText(trimText(ctx, rr.sub, 420), 158, y + 44);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#1E3A8A';
+        ctx.font = '400 34px ' + JUA;
+        ctx.fillText(rr.value + tab.unit, CARD_W - 104, y + 33);
+      }
+    }
+
+    /* --- 푸터 --- */
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#566688';
+    ctx.font = '400 32px ' + JUA;
+    ctx.fillText('구월서 수학게임 · 오늘도 1등을 향해 한 걸음!', CARD_W / 2, 1262);
+    ctx.fillStyle = '#8B9AB8';
+    ctx.font = '800 21px ' + SANS;
+    ctx.fillText('개인정보 없음 · 무료 · ' + (isCloudView ? '우리 공부방 전체 실시간 순위' : '이 기기 친구 순위'), CARD_W / 2, 1296);
+
+    /* --- 테두리 --- */
+    ctx.strokeStyle = 'rgba(255,255,255,.55)';
+    ctx.lineWidth = 6;
+    roundRectPath(ctx, 44, 44, CARD_W - 88, CARD_H - 88, 56);
+    ctx.stroke();
+
+    return canvas;
+  }
+
+  function buildRankingCard() {
+    var wait = Promise.resolve();
+    try {
+      if (document.fonts && document.fonts.ready) {
+        wait = document.fonts.ready.then(function () {
+          if (document.fonts.load) {
+            return document.fonts.load('400 68px Jua').catch(function () {});
+          }
+        });
+      }
+    } catch (e) {}
+    return wait.then(function () {
+      var canvas = drawRankingCard();
+      return new Promise(function (resolve, reject) {
+        function done(blob) {
+          if (!blob) { reject(new Error('PNG 생성 실패')); return; }
+          var d = new Date();
+          var stamp = d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '_' + pad2(d.getHours()) + pad2(d.getMinutes());
+          resolve({ canvas: canvas, blob: blob, filename: '구월서_랭킹카드_' + stamp + '.png' });
+        }
+        if (canvas.toBlob) {
+          canvas.toBlob(done, 'image/png');
+        } else {
+          try {
+            var dataUrl = canvas.toDataURL('image/png');
+            var bin = atob(dataUrl.split(',')[1]);
+            var arr = new Uint8Array(bin.length);
+            for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+            done(new Blob([arr], { type: 'image/png' }));
+          } catch (err) { reject(err); }
+        }
+      });
+    });
+  }
+
+  function downloadBlob(blob, filename) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      if (a.parentNode) a.parentNode.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 1500);
+  }
+
+  function showCardMsg(text) {
+    var el = $('cardMsg');
+    if (!el) return;
+    el.textContent = text;
+    el.hidden = false;
+  }
+
+  function saveRankingCard() {
+    var btn = $('cardSaveBtn');
+    if (btn) btn.disabled = true;
+    showCardMsg('랭킹 카드를 그리는 중이에요…');
+    buildRankingCard().then(function (out) {
+      var kb = Math.max(1, Math.round(out.blob.size / 1024));
+      var file = null;
+      try { file = new File([out.blob], out.filename, { type: 'image/png' }); } catch (e) { file = null; }
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+        return navigator.share({
+          files: [file],
+          title: '구월서 수학게임 랭킹 카드',
+          text: '우리 공부방 랭킹을 확인해 보세요!'
+        }).then(function () {
+          showCardMsg('📸 랭킹 카드를 공유했어요!');
+        }).catch(function (err) {
+          if (err && err.name === 'AbortError') {
+            showCardMsg('공유를 취소했어요.');
+            return;
+          }
+          downloadBlob(out.blob, out.filename);
+          showCardMsg('📸 랭킹 카드를 저장했어요! (' + kb + 'KB · 1080×1350 PNG)');
+        });
+      }
+      downloadBlob(out.blob, out.filename);
+      showCardMsg('📸 랭킹 카드를 저장했어요! (' + kb + 'KB · 1080×1350 PNG)');
+    }).catch(function () {
+      showCardMsg('카드를 만들지 못했어요. 다시 한 번 눌러 주세요.');
+    }).then(function () {
+      if (btn) btn.disabled = false;
+    });
+  }
+
+  /* =========================================================
+     8. 시작
      ========================================================= */
   try { window.GS.bind(document); } catch (e) {}
 
@@ -626,9 +1268,34 @@ a{ color:inherit; }
 
   renderTabs();
   renderBoard();
+  updateCloudUI();
 
-  window.addEventListener('pageshow', function () { renderTabs(); renderBoard(); });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) { renderTabs(); renderBoard(); } });
+  $('cardSaveBtn').addEventListener('click', function () { saveRankingCard(); });
+  $('refreshBtn').addEventListener('click', function () { refreshCloud(true); });
+  $('sourceToggle').addEventListener('click', function (e) {
+    var b = (e.target && e.target.closest) ? e.target.closest('button[data-source]') : null;
+    if (b) setSource(b.getAttribute('data-source'));
+  });
+
+  if (CLOUD) {
+    try { window.GSCloud.syncAllLocal(); } catch (e) {}
+    refreshCloud(true);
+    setInterval(function () {
+      if (!document.hidden) refreshCloud(false);
+    }, 30000);
+  }
+
+  window.addEventListener('pageshow', function () {
+    renderTabs();
+    renderBoard();
+    if (CLOUD) refreshCloud(false);
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) return;
+    renderTabs();
+    renderBoard();
+    if (CLOUD) refreshCloud(false);
+  });
   window.addEventListener('storage', function (e) {
     if (e && e.key && (e.key.indexOf('room_') === 0 || e.key.indexOf('gs_') === 0 || e.key.indexOf('mul_') === 0 || /_coins$/.test(e.key) || /_best/.test(e.key) || /_clears/.test(e.key) || /_stars_/.test(e.key))) {
       renderBoard();
@@ -638,11 +1305,19 @@ a{ color:inherit; }
   window.__ranking = {
     get me() { return ME; },
     get tab() { return state.tab; },
+    get source() { return state.source; },
+    get cloud() { return CLOUD; },
+    get cloudRows() { return state.cloudRows; },
+    get cloudUpdated() { return state.cloudUpdated; },
     setTab: setTab,
+    setSource: setSource,
+    refreshCloud: refreshCloud,
     buildRows: buildRows,
+    buildCard: buildRankingCard,
     students: loadStudents
   };
 })();
+
 </script>
 </body>
 </html>
