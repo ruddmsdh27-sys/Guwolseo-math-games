@@ -393,6 +393,21 @@ svg{display:block;}
   box-shadow:0 3px 0 var(--card-edge); border:2px solid var(--card);
 }
 .home-link:active{ transform:translateY(2px); box-shadow:none; }
+/* v18: 헤더에 도킹한 배경음악 토글(효과음·홈 버튼과 같은 38px) + 360px 좁은 화면 맞춤 */
+.gs-bgm-dock{ --gs-bgm-size:38px; --gs-bgm-font:17px; }
+@media (max-width:430px){
+  .topbar{ padding:0 8px 0 10px; gap:6px; }
+  .top-actions{ gap:5px; }
+  .coin-badge{ height:36px; padding:0 9px 0 6px; font-size:16px; gap:3px; }
+  .coin-badge svg{ width:20px; height:20px; }
+  .sound-btn{ width:36px; height:36px; padding:0; justify-content:center; }
+  .home-link{ width:36px; height:36px; }
+  .gs-bgm-dock{ --gs-bgm-size:36px; --gs-bgm-font:16px; }
+}
+@media (max-width:380px){
+  .brand{ font-size:15.5px; }
+  .brand svg{ width:20px; height:20px; }
+}
 .student-bar{
   display:flex; align-items:center; gap:7px; width:100%; min-height:50px; padding:0 14px;
   border-radius:18px; background:var(--card); border:2px solid var(--card); box-shadow:var(--shadow);
@@ -421,6 +436,8 @@ svg{display:block;}
         <span id="coinCount">0</span>
       </div>
       <button class="sound-btn" id="soundBtn" type="button" aria-label="소리 끄기" aria-pressed="true"></button>
+      <!-- v18: 배경음악 토글을 상단 헤더에 도킹(하단 분홍·민트·보라 보기 버튼을 가리지 않도록) -->
+      <span class="gs-bgm-dock" data-gs-bgm-dock aria-label="배경음악"></span>
       <a class="home-link" id="portalLink" href="../index.html" aria-label="게임센터로 가기" title="게임센터">🏠</a>
     </div>
   </header>

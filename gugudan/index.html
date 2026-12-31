@@ -391,6 +391,14 @@ a.tb-link{ text-decoration:none; cursor:pointer; }
 @media (max-width:400px){
   .tb-title{ font-size:14px; }
   .tb-title .tb-mark{ display:none; }
+  /* v18: 헤더 도킹 배경음악 토글 자리 확보 */
+  .tb-chips{ gap:3px; }
+  .tb-chip{ padding:0 6px; }
+  .tb-chip.tb-btn{ padding:0; }
+}
+@media (max-width:380px){
+  /* v18: 360px에서도 제목이 덜 잘리도록 버튼 둘레를 음악 칩(38px)과 맞춤 */
+  .tb-btn{ width:38px; height:38px; }
 }
 .student-bar{
   display:flex; align-items:center; gap:7px; width:100%; min-height:52px; padding:0 14px; cursor:pointer;
@@ -417,6 +425,8 @@ a.tb-link{ text-decoration:none; cursor:pointer; }
       <div class="tb-chip coin" id="coinPill" title="보유 코인"><span aria-hidden="true">🪙</span><b id="coinVal">0</b></div>
       <div class="tb-chip crown" id="crownPill" title="최고 계단 기록"><span aria-hidden="true">👑</span><b id="bestVal">0</b></div>
       <button id="soundBtn" class="tb-chip tb-btn" type="button" aria-label="소리 끄기"><span id="soundIco" aria-hidden="true">🔊</span></button>
+      <!-- v18: 배경음악 토글을 상단 헤더에 도킹 -->
+      <span data-gs-bgm-dock style="--gs-bgm-size:38px"></span>
       <a id="portalLink" class="tb-chip tb-btn tb-link" href="../index.html" aria-label="게임센터로 가기" title="게임센터">🏠</a>
     </div>
   </div>

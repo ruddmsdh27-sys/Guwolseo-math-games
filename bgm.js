@@ -17,7 +17,8 @@
  * · 첫 사용자 터치/클릭(pointerdown/keydown) 때 AudioContext 생성·resume 후 재생 시작
  * · 탭이 백그라운드로 가면(visibilitychange) 자동 일시정지, 돌아오면 재개
  *   (단, 사용자가 버튼으로 꺼 둔 경우에는 절대 재개하지 않음)
- * · 공유 ON/OFF 알약형 토글 버튼을 우하단에 자동 삽입
+ * · 공유 ON/OFF 토글 버튼을 자동 삽입 (v18: 페이지에 [data-gs-bgm-dock] 자리가 있으면
+ *   그 안의 상단 헤더 칩으로 들어가 게임 버튼·분수·카드를 가리지 않음. 없으면 우하단 플로팅 알약)
  *   localStorage 키: gs_global_bgm ('on' 기본 / 'off') — 한 화면에서 끄면 모든 화면에서 유지
  * · 전역 API: window.GSBgm = { track, isEnabled(), toggle(), setEnabled(bool), play(), stop(), getState() }
  *   - toggle()/setEnabled()/play()/stop() 은 gs_global_bgm 에 즉시 저장
@@ -1033,7 +1034,13 @@
   }
 
   /* =========================================================
-     12. 플로팅 ON/OFF 알약 버튼 (우하단)
+     12. ON/OFF 버튼
+       · 페이지에 [data-gs-bgm-dock] 자리가 있으면 그 안에 들어가는
+         상단 헤더용 컴팩트 버튼을 만든다. (v18 — 화면 아래 버튼·분수·카드를
+         절대 가리지 않도록 게임·포털 7개 화면 모두 헤더에 도킹)
+         data-gs-bgm-dock="full" 이면 "🎵 음악 ON" 글자 배지,
+         그 밖의 값(빈 값 포함)이면 아이콘 전용 칩(🎵 / 🔇).
+       · 자리가 없는 다른 페이지에서는 기존처럼 우하단 플로팅 알약 버튼.
      ========================================================= */
   var CSS = [
     '#gs-bgm-btn{',
@@ -1063,7 +1070,36 @@
     '}',
     '#gs-bgm-btn:active{ transform:scale(0.95); }',
     '#gs-bgm-btn:focus-visible{ outline:2px solid #7C5CFF; outline-offset:2px; }',
-    '#gs-bgm-btn.gs-off{ background:rgba(238,234,245,0.88); color:#6B6485; border-color:rgba(139,132,173,0.38); }'
+    '#gs-bgm-btn.gs-off{ background:rgba(238,234,245,0.88); color:#6B6485; border-color:rgba(139,132,173,0.38); }',
+    /* ---- v18: 상단 헤더 도킹 버튼 ---- */
+    '.gs-bgm-dock{ display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; line-height:0; }',
+    '#gs-bgm-btn.gs-bgm-docked{',
+    '  position:static; right:auto; bottom:auto; left:auto; top:auto;',
+    '  z-index:auto;',
+    '  width:var(--gs-bgm-size, 34px); height:var(--gs-bgm-size, 34px);',
+    '  max-width:none; min-width:0;',
+    '  padding:0; margin:0;',
+    '  gap:0;',
+    '  font-size:var(--gs-bgm-font, 16px); line-height:1; letter-spacing:0;',
+    '  border-radius:999px;',
+    '  border:2px solid rgba(124,92,255,0.34);',
+    '  background:#fff;',
+    '  color:#4C1D95;',
+    '  box-shadow:0 2px 0 rgba(76,29,149,0.14);',
+    '  -webkit-backdrop-filter:none; backdrop-filter:none;',
+    '}',
+    '#gs-bgm-btn.gs-bgm-docked:active{ transform:translateY(1px); }',
+    '#gs-bgm-btn.gs-bgm-docked.gs-off{ background:#EFEBF7; color:#8B84AD; border-color:rgba(139,132,173,0.38); }',
+    /* 포털 히어로 위 배지형 (전체 라벨) */
+    '#gs-bgm-btn.gs-bgm-docked.gs-bgm-dock-full{',
+    '  width:auto; height:28px; min-height:26px; padding:0 11px; gap:4px;',
+    '  font-family:"Pretendard","Jua","Apple SD Gothic Neo","Malgun Gothic",sans-serif;',
+    '  font-size:11.5px; font-weight:800; line-height:1;',
+    '  border-radius:999px; border:1px solid rgba(255,255,255,0.30);',
+    '  background:rgba(255,255,255,0.16); color:#EAF3FF;',
+    '  box-shadow:none;',
+    '}',
+    '#gs-bgm-btn.gs-bgm-docked.gs-bgm-dock-full.gs-off{ background:rgba(255,255,255,0.08); color:#C7D6F5; border-color:rgba(255,255,255,0.20); }'
   ].join('\n');
 
   function injectStyle() {
@@ -1072,6 +1108,11 @@
     st.id = STYLE_ID;
     st.textContent = CSS;
     (doc.head || doc.documentElement).appendChild(st);
+  }
+
+  function findDock() {
+    if (!doc || !doc.querySelector) return null;
+    return doc.querySelector('[data-gs-bgm-dock]');
   }
 
   function ensureButton() {
@@ -1092,7 +1133,17 @@
       try { ev.preventDefault(); ev.stopPropagation(); } catch (e) {}
       applyEnabled(!enabled);
     }, false);
-    doc.body.appendChild(b);
+    var dock = findDock();
+    if (dock) {
+      var full = String(dock.getAttribute('data-gs-bgm-dock') || '').toLowerCase() === 'full';
+      if (dock.classList) dock.classList.add('gs-bgm-dock');
+      b.className = 'gs-bgm-toggle gs-bgm-docked' + (full ? ' gs-bgm-dock-full' : '');
+      b.setAttribute('data-gs-bgm-mode', full ? 'dock-full' : 'dock-icon');
+      dock.appendChild(b);
+    } else {
+      b.setAttribute('data-gs-bgm-mode', 'float');
+      doc.body.appendChild(b);
+    }
     updateButton();
     return b;
   }
@@ -1101,7 +1152,12 @@
     if (!doc) return;
     var b = doc.getElementById(BUTTON_ID);
     if (!b) return;
-    b.textContent = enabled ? '🎵 음악 ON' : '🔇 음악 OFF';
+    var mode = b.getAttribute('data-gs-bgm-mode') || 'float';
+    if (mode === 'dock-icon') {
+      b.textContent = enabled ? '🎵' : '🔇';
+    } else {
+      b.textContent = enabled ? '🎵 음악 ON' : '🔇 음악 OFF';
+    }
     if (b.classList) b.classList.toggle('gs-off', !enabled);
     b.setAttribute('aria-pressed', enabled ? 'true' : 'false');
     b.setAttribute('aria-label', enabled ? '배경음악 끄기 (지금 켜짐)' : '배경음악 켜기 (지금 꺼짐)');
@@ -1213,6 +1269,10 @@
       lastError: lastError,
       masterVolume: def.master,
       button: !!(doc && doc.getElementById(BUTTON_ID)),
+      buttonMode: (function () {
+        var b = doc && doc.getElementById(BUTTON_ID);
+        return b ? (b.getAttribute('data-gs-bgm-mode') || 'float') : null;
+      })(),
       buttonText: (function () {
         var b = doc && doc.getElementById(BUTTON_ID);
         return b ? b.textContent : null;
