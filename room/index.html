@@ -313,9 +313,9 @@ a{ color:inherit; }
 .av-thumb-in{ position:absolute; inset:0; display:block; transform-origin:50% 50%; will-change:transform; }
 .av-li{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain; user-select:none; -webkit-user-drag:none; pointer-events:none; }
 .av-thumb.z-full .av-thumb-in{ transform:scale(1.02); }
-.av-thumb.z-head .av-thumb-in{ transform:translateY(36%) scale(1.95); }
+.av-thumb.z-head .av-thumb-in{ transform:translateY(36%) scale(1.8); }
 .av-thumb.z-hat .av-thumb-in{ transform:translateY(42%) scale(1.85); }
-.av-thumb.z-face .av-thumb-in{ transform:translateY(16%) scale(2.1); }
+.av-thumb.z-face .av-thumb-in{ transform:translateY(27.5%) scale(1.72); }
 .swatches{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
 .swatch{
   position:relative; display:flex; align-items:center; justify-content:center; gap:5px;
@@ -345,9 +345,9 @@ a{ color:inherit; }
 .av-thumb-in{ position:absolute; inset:0; display:block; transform-origin:50% 50%; will-change:transform; }
 .av-li{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain; user-select:none; -webkit-user-drag:none; pointer-events:none; }
 .av-thumb.z-full .av-thumb-in{ transform:scale(1.02); }
-.av-thumb.z-head .av-thumb-in{ transform:translateY(36%) scale(1.95); }
+.av-thumb.z-head .av-thumb-in{ transform:translateY(36%) scale(1.8); }
 .av-thumb.z-hat .av-thumb-in{ transform:translateY(42%) scale(1.85); }
-.av-thumb.z-face .av-thumb-in{ transform:translateY(16%) scale(2.1); }
+.av-thumb.z-face .av-thumb-in{ transform:translateY(27.5%) scale(1.72); }
 .item-card.previewing{ border-color:#2C8FE0; background:#F0F8FF; box-shadow:0 4px 0 #A8D3F5; }
 .item-card.previewing .art{ background:#FFFFFF; }
 .badge.preview{ background:#DDF0FF; border-color:#7FC0F0; color:#1B5E9E; }
@@ -408,6 +408,45 @@ a{ color:inherit; }
 body.has-preview #app{ padding-bottom: 160px; }
 body.has-preview #toast{ bottom: calc(env(safe-area-inset-bottom, 0px) + 134px); }
 body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 132px); transition: bottom .2s ease; }
+
+/* ---------- v15: 자유 배치 · 드래그 · 편집 툴바 · 썸네일/피부톤 보정 ---------- */
+#roomSvg .placed-item{ cursor:grab; touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+#roomSvg .placed-item, #roomSvg .placed-item *{ touch-action:none; }
+/* ✏️ 편집 ON 또는 아이템이 선택된 동안에는 방 위 터치로 페이지가 스크롤되지 않고 아이템을 끌 수 있다 (SVG는 자식 touch-action을 무시하는 브라우저가 있어 루트에도 지정) */
+#roomSvg[data-edit="on"], #roomWrap.has-sel #roomSvg{ touch-action:none; }
+#roomSvg .placed-item.dragging{ cursor:grabbing; }
+#roomSvg .placed-item .placed-hit{ pointer-events:all; vector-effect:non-scaling-stroke; stroke:none; }
+#roomSvg[data-edit="on"] .placed-item .placed-hit{ stroke:#A78BFA; stroke-width:1.4; stroke-dasharray:4 3; fill:rgba(167,139,250,.10); }
+#roomSvg .sel-frame .sf-box{ fill:rgba(104,66,217,.06); stroke:#6842D9; stroke-width:1.8; stroke-dasharray:5 4; stroke-linecap:round; vector-effect:non-scaling-stroke; }
+#roomSvg .sel-frame .sf-handle{ fill:#FFFFFF; stroke:#6842D9; stroke-width:1.8; vector-effect:non-scaling-stroke; }
+.place-toolbar{
+  margin-top:6px;
+  background:#FFFDF7; border:2px solid #C9B8F5; border-radius:16px;
+  box-shadow:0 4px 0 #D9CCF7, 0 8px 16px rgba(60,36,120,.14);
+  padding:5px 6px 6px; display:flex; flex-direction:column; gap:4px;
+  animation:ptUp .18s ease-out both;
+}
+@keyframes ptUp{ from{ opacity:.3; transform:translateY(10px); } to{ opacity:1; transform:translateY(0); } }
+.pt-head{ display:flex; align-items:center; gap:6px; min-width:0; padding:0 2px; }
+.pt-name{ flex:1 1 auto; min-width:0; font-size:12px; font-weight:800; color:#4B2FA8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pt-close{ flex:0 0 auto; min-width:34px; min-height:34px; border-radius:10px; background:#F1ECFF; border:1.5px solid #D6C9F7; color:#5B3FC0; font-size:13px; font-weight:800; display:inline-flex; align-items:center; justify-content:center; }
+.pt-row{ display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:4px; }
+.pt-btn{
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+  min-height:48px; padding:3px 1px; border-radius:12px;
+  background:#FFFFFF; border:1.5px solid #E2D8F5; box-shadow:0 3px 0 #E2D8F5; color:#3E3566; min-width:0;
+}
+.pt-btn .pt-ico{ font-size:15px; line-height:1.1; }
+.pt-btn small{ font-size:10px; font-weight:800; line-height:1.1; white-space:nowrap; letter-spacing:-.3px; }
+.pt-btn:active{ transform:translateY(2px); box-shadow:none; }
+.pt-btn[aria-pressed="true"]{ background:#F1ECFF; border-color:#8E6FE8; color:#4B2FA8; }
+.pt-btn.danger{ background:#FFF1EC; border-color:#FFD3C4; box-shadow:0 3px 0 #FFD3C4; color:#A33A1A; }
+.pt-btn:disabled{ opacity:.42; box-shadow:none; cursor:default; }
+.room-foot{ gap:4px; }
+.room-foot .av-toggle{ padding:0 6px; font-size:11px; }
+.room-foot .room-link{ padding:0 10px; font-size:12px; }
+.av-toggle.edit{ background:#F1ECFF; border-color:#D6C9F7; color:#4B2FA8; }
+.av-toggle.edit[aria-pressed="true"]{ background:#6842D9; border-color:#4827A8; color:#fff; }
 </style>
 </head>
 <body>
@@ -439,11 +478,26 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
       <div class="av-bubble" id="avBubble" hidden><span id="avBubbleText"></span></div>
       <div class="sparkles" id="sparkles" aria-hidden="true"></div>
     </div>
+    <!-- v15 자유 배치 편집 툴바 (아이템을 톡 누르면 방 아래에 나타난다) -->
+    <div class="place-toolbar" id="placeToolbar" hidden role="toolbar" aria-label="배치 아이템 편집">
+      <div class="pt-head">
+        <span class="pt-name" id="ptName">선택한 아이템</span>
+        <button class="pt-close" id="ptClose" type="button" aria-label="선택 해제">✕</button>
+      </div>
+      <div class="pt-row">
+        <button type="button" class="pt-btn" id="ptFlip" aria-pressed="false" aria-label="좌우반전"><span class="pt-ico" aria-hidden="true">↔️</span><small>좌우반전</small></button>
+        <button type="button" class="pt-btn" id="ptSmall" aria-label="크기 작게"><span class="pt-ico" aria-hidden="true">➖</span><small>작게</small></button>
+        <button type="button" class="pt-btn" id="ptBig" aria-label="크기 크게"><span class="pt-ico" aria-hidden="true">➕</span><small>크게</small></button>
+        <button type="button" class="pt-btn" id="ptFront" aria-label="앞으로"><span class="pt-ico" aria-hidden="true">⬆️</span><small>앞으로</small></button>
+        <button type="button" class="pt-btn" id="ptBack" aria-label="뒤로"><span class="pt-ico" aria-hidden="true">⬇️</span><small>뒤로</small></button>
+        <button type="button" class="pt-btn danger" id="ptRemove" aria-label="정리하기 치우기"><span class="pt-ico" aria-hidden="true">📦</span><small>치우기</small></button>
+      </div>
+    </div>
     <div class="room-foot">
-      <span class="room-hint">🛋️ 아이템을 눌러 꾸며 보세요!</span>
+      <button class="av-toggle edit" id="editModeBtn" type="button" aria-pressed="false" aria-label="배치 편집 켜기" title="배치 편집 ON/OFF — 아이템을 끌어 옮겨요">✏️ 편집 OFF</button>
       <button class="av-toggle walk" id="avatarWalkBtn" type="button" aria-pressed="true" aria-label="아바타 걷기 멈추기">🚶 걷기 ON</button>
       <button class="av-toggle" id="avatarVisBtn" type="button" aria-pressed="true" aria-label="내 캐릭터 숨기기">🙈 숨기기</button>
-      <a class="room-link" id="rankLink" href="../ranking/index.html">🏆 랭킹 보드</a>
+      <a class="room-link" id="rankLink" href="../ranking/index.html" aria-label="랭킹 보드로 가기">🏆 랭킹</a>
     </div>
   </section>
 
@@ -473,7 +527,7 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
   <section class="panel" aria-labelledby="shopTitle">
     <div class="panel-head">
       <h2 id="shopTitle"><span aria-hidden="true">🛍️</span> 꾸미기 상점</h2>
-      <p class="panel-note">마음에 드는 아이템을 누르면 먼저 미리 보여 줘요. 아래 [구매하기]를 눌러야 코인이 차감돼요!</p>
+      <p class="panel-note">벽지·바닥은 한 가지씩, 가구·조명·소품·펫은 여러 개를 꾸며요! 방에 꺼낸 아이템은 끌어서 자유롭게 옮겨요. 미보유 아이템은 먼저 미리 보여 주고, [구매하기]를 눌러야 코인이 차감돼요!</p>
     </div>
     <div class="mode-switch" id="modeSwitch" role="tablist" aria-label="꾸미기 모드">
       <button type="button" class="mode-btn" id="modeRoom" role="tab" data-mode="room" aria-selected="true" aria-controls="roomShop">🛋️ 방 꾸미기</button>
@@ -557,6 +611,7 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
       spent: 'room_' + STUDENT + '_spent',
       owned: 'room_' + STUDENT + '_owned',
       equipped: 'room_' + STUDENT + '_equipped',
+      placed: 'room_' + STUDENT + '_placed',
       avatar: 'room_' + STUDENT + '_avatar'
     };
   }
@@ -570,7 +625,7 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
       for (var i = 0; i < ls.length; i++) {
         var k = ls.key(i);
         if (!k || k.indexOf('room_') !== 0) continue;
-        var m = k.match(/^room_(.+)_(spent|owned|equipped|avatar)$/);
+        var m = k.match(/^room_(.+)_(spent|owned|equipped|placed|avatar)$/);
         if (m && keep.indexOf(m[1]) < 0) dead.push(k);
       }
       for (var j = 0; j < dead.length; j++) ls.removeItem(dead[j]);
@@ -717,7 +772,7 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
   var avatarCat = 'base';
 
   /* 미리 보기(저장 전 체험) 상태 — 미보유 아이템을 코인 차감 없이 임시 적용 */
-  var preview = { room: {}, avatar: {} };
+  var preview = { room: {}, avatar: {}, placed: [] };
 
   function avConfig() {
     return {
@@ -800,9 +855,14 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
 
   function avLayerList(c) {
     var list = [{ name: avBaseName(c.gender), kind: 'base' }];
+    var hl = avLayerName(c.hair, c.gender);
+    if (c.bare) {
+      /* 성별 카드 썸네일: 그 성별의 기본 얼굴 + 기본 헤어만 */
+      if (hl) list.push({ name: hl, kind: 'hair' });
+      return list;
+    }
     var ol = avLayerName(c.outfit, c.gender);
     if (ol) list.push({ name: ol, kind: 'outfit' });
-    var hl = avLayerName(c.hair, c.gender);
     if (hl) list.push({ name: hl, kind: 'hair' });
     var htl = avLayerName(c.hat, c.gender);
     if (htl) list.push({ name: htl, kind: 'hat' });
@@ -831,9 +891,9 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
   /* 방 꾸미기: 저장된 장착 상태 + 미리보기 반영 */
   function roomEffective() {
     var eq = {};
-    CATS.forEach(function (c) {
-      var pv = preview.room[c.key];
-      eq[c.key] = (pv === undefined) ? state.equipped[c.key] : pv;
+    ['wall', 'floor'].forEach(function (key) {
+      var pv = preview.room[key];
+      eq[key] = (pv === undefined) ? state.equipped[key] : pv;
     });
     return eq;
   }
@@ -873,7 +933,7 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
         ctx.drawImage(img, 0, 0, AV_W, AV_H);
         var id = ctx.getImageData(0, 0, AV_W, AV_H);
         if (kind === 'hair') avRecolorHair(id.data, c.hairColor);
-        else avTintSkin(id.data, AV_TONES[c.skin] || AV_TONES.skin_light);
+        else avTintSkin(id.data, AV_TONES[c.skin] || AV_TONES.skin_light, kind === 'base');
         ctx.putImageData(id, 0, 0);
         avProcCache[key] = cv.toDataURL('image/png');
       } catch (er) {}
@@ -888,29 +948,64 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
       }
     });
   }
-  /* 피부 톤: 살구빛(따뜻한 피부색) 픽셀만 골라 곱셈 톤 보정 */
-  function avTintSkin(px, k) {
+  /* 피부 톤: 살구빛(따뜻한 피부색) 픽셀만 골라 부드럽게 곱셈 톤 보정 (v15)
+     · 흰자·눈 하이라이트·어두운 외곽선·눈동자·속눈썹은 건드리지 않도록
+       색조·채도·명도에 연속 가중치(soft weight)를 둬 경계에 점무늬가 번지지 않게 한다.
+     · 기본 바디(base_*)의 상의(티셔츠) 구간은 파란 반바지만 빼고 고르게 톤을 입혀
+       흰 점이 군데군데 남지 않게 한다. */
+  function avRamp(v, a, b) { return v <= a ? 0 : (v >= b ? 1 : (v - a) / (b - a)); }
+  function avSkinWeight(x, y, r, g, b, isBase) {
+    var mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+    if (mx <= 0) return 0;
+    var mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+    var df = mx - mn, s = df / mx, v = mx / 255;
+    if (df === 0) return 0;
+    if (isBase && y >= 285 && y < 392) {
+      if (v <= 0.2) return 0;
+      return (hueIsBlue(r, g, b, mx, mn) ? 0 : 1);
+    }
+    var h;
+    if (mx === r) h = ((g - b) / df) % 6;
+    else if (mx === g) h = (b - r) / df + 2;
+    else h = (r - g) / df + 4;
+    h *= 60; if (h < 0) h += 360;
+    var hMax = (isBase && y >= 392) ? 40 : 46;
+    var wh;
+    if (h >= 8 && h <= hMax) wh = 1;
+    else if (h > 3 && h < 8) wh = (h - 3) / 5;
+    else if (h > hMax && h < hMax + 6) wh = (hMax + 6 - h) / 6;
+    else wh = 0;
+    if (wh <= 0) return 0;
+    var ws = avRamp(s, 0.045, 0.10) * (1 - avRamp(s, 0.32, 0.44));
+    if (ws <= 0) return 0;
+    var wv = avRamp(v, 0.28, 0.50);
+    return wh * ws * wv;
+  }
+  function hueIsBlue(r, g, b, mx, mn) {
+    var df = mx - mn;
+    if (df === 0) return false;
+    if (df / mx <= 0.05) return false;
+    var h;
+    if (mx === b) h = (r - g) / df + 4;
+    else if (mx === g) h = (b - r) / df + 2;
+    else h = ((g - b) / df) % 6;
+    h *= 60; if (h < 0) h += 360;
+    return h >= 165 && h <= 275;
+  }
+  function avTintSkin(px, k, isBase) {
     if (!k || (k[0] === 1 && k[1] === 1 && k[2] === 1)) return;
     for (var i = 0; i < px.length; i += 4) {
       if (px[i + 3] === 0) continue;
-      var r = px[i], g = px[i + 1], b = px[i + 2];
-      var mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
-      if (mx === 0) continue;
-      var mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
-      var df = mx - mn, s = df / mx, v = mx / 255;
-      if (v <= 0.85 || s < 0.09 || s > 0.5) continue;
-      var h;
-      if (df === 0) h = 0;
-      else if (mx === r) h = ((g - b) / df) % 6;
-      else if (mx === g) h = (b - r) / df + 2;
-      else h = (r - g) / df + 4;
-      h *= 60; if (h < 0) h += 360;
-      if (h < 8 || h > 33) continue;
-      px[i] = Math.min(255, r * k[0]);
-      px[i + 1] = Math.min(255, g * k[1]);
-      px[i + 2] = Math.min(255, b * k[2]);
+      var pi = i / 4;
+      var x = pi % AV_W, y = (pi - x) / AV_W;
+      var w = avSkinWeight(x, y, px[i], px[i + 1], px[i + 2], !!isBase);
+      if (w <= 0.01) continue;
+      px[i]     = px[i]     * (1 - w + w * k[0]);
+      px[i + 1] = px[i + 1] * (1 - w + w * k[1]);
+      px[i + 2] = px[i + 2] * (1 - w + w * k[2]);
     }
   }
+
   /* 머리색: 헤어 레이어 밝기를 팔레트 그라데이션으로 매핑(핑크 리본·스크런치 등은 보존) */
   function avRecolorHair(px, color) {
     var pal = AV_HAIR_PALETTES[color];
@@ -951,7 +1046,8 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
       var L = layers[i];
       imgs += '<img class="av-li" src="' + avSrc(L.name, L.kind, cfg) + '" alt="" draggable="false">';
     }
-    return '<span class="av-thumb ' + (zoom || 'z-full') + '"><span class="av-thumb-in">' + imgs + '</span></span>';
+    var layerNames = layers.map(function (L) { return L.name; }).join(',');
+    return '<span class="av-thumb ' + (zoom || 'z-full') + '" data-zoom="' + (zoom || 'z-full') + '" data-layers="' + layerNames + '"><span class="av-thumb-in">' + imgs + '</span></span>';
   }
   function avZoomFor(cat, id) {
     if (cat === 'hair') return 'z-head';
@@ -994,21 +1090,133 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
     '</g>';
   }
 
-  var DEFAULT_EQUIPPED = { wall: 'wall_cream', floor: 'floor_wood', desk: 'desk_basic', light: 'light_base', prop: null, pet: null };
+  var DEFAULT_EQUIPPED = { wall: 'wall_cream', floor: 'floor_wood' };
+  var SINGLE_CATS = ['wall', 'floor'];
+  var MULTI_CATS = ['desk', 'light', 'prop', 'pet'];
+  var MAX_PER_ITEM = 6;
+  var SCALE_MIN = 0.7, SCALE_MAX = 1.4;
 
-  var state = { owned: [], equipped: {}, spent: 0, tab: 'wall' };
+  /* v15 자유 배치 메타
+     · bb   = 작품 원본 좌표계에서의 경계 상자 [x, y, w, h]
+     · base = 기본 크기 배율 (작품 원본 좌표 → 방 360×440 좌표)
+     · home = 처음 꺼낼 때 놓이는 중심 좌표 */
+  var PLACE = {
+    desk_basic:    { bb: [96, 246, 172, 170],  base: 1,    home: [182, 331] },
+    desk_mint:     { bb: [96, 246, 172, 170],  base: 1,    home: [182, 331] },
+    bed_cloud:     { bb: [170, 220, 196, 208], base: 1,    home: [268, 322] },
+    shelf_books:   { bb: [14, 118, 96, 302],   base: 1,    home: [62, 269] },
+    gaming_set:    { bb: [96, 174, 180, 244],  base: 1,    home: [186, 296] },
+    light_base:    { bb: [196, 30, 162, 142],  base: 1,    home: [277, 101] },
+    light_lamp:    { bb: [26, 230, 90, 200],   base: 1,    home: [76, 372] },
+    light_garland: { bb: [8, 16, 345, 58],     base: 1,    home: [180, 46] },
+    light_moon:    { bb: [6, 34, 112, 112],    base: 1,    home: [92, 112] },
+    light_tree:    { bb: [0, 224, 114, 198],   base: 1,    home: [96, 352] },
+    prop_plant:    { bb: [0, 0, 100, 100],     base: 0.56, home: [58, 388] },
+    prop_globe:    { bb: [0, 0, 100, 100],     base: 0.64, home: [300, 392] },
+    prop_shelf:    { bb: [0, 0, 100, 100],     base: 0.95, home: [158, 106] },
+    prop_tank:     { bb: [0, 0, 100, 100],     base: 0.84, home: [304, 390] },
+    prop_monstera: { bb: [0, 0, 100, 100],     base: 0.86, home: [318, 384] },
+    pet_cat:       { bb: [0, 0, 100, 100],     base: 0.84, home: [180, 392] },
+    pet_dog:       { bb: [0, 0, 100, 100],     base: 0.84, home: [180, 392] },
+    pet_capybara:  { bb: [0, 0, 100, 100],     base: 0.84, home: [180, 392] },
+    pet_quokka:    { bb: [0, 0, 100, 100],     base: 0.84, home: [180, 392] },
+    pet_unicorn:   { bb: [0, 0, 100, 100],     base: 0.84, home: [180, 392] }
+  };
 
+  var state = { owned: [], equipped: {}, placed: [], spent: 0, tab: 'wall' };
+  var selected = null;     /* 편집 중인 배치 아이템 { uid, pv } */
+  var editMode = false;    /* ✏️ 배치 편집 ON/OFF */
+  var uidSeq = 0;
+
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
   function isOwned(item) {
     return item.price === 0 || state.owned.indexOf(item.id) >= 0;
   }
+  function isSingleCat(cat) { return SINGLE_CATS.indexOf(cat) >= 0; }
+  function isMultiCat(cat) { return MULTI_CATS.indexOf(cat) >= 0 && !!PLACE; }
+
+  function findEntryUid(uid) {
+    for (var i = 0; i < state.placed.length; i++) if (state.placed[i].uid === uid) return true;
+    for (var j = 0; j < preview.placed.length; j++) if (preview.placed[j].uid === uid) return true;
+    return false;
+  }
+  function newUid() {
+    var u, n = 0;
+    do { n++; uidSeq++; u = 'p' + uidSeq + Date.now().toString(36).slice(-4) + n; } while (findEntryUid(u));
+    return u;
+  }
+  function placedCount(id) {
+    var n = 0;
+    for (var i = 0; i < state.placed.length; i++) if (state.placed[i].id === id) n++;
+    return n;
+  }
   function isEquipped(item) {
-    var cur = state.equipped[item.cat];
-    if (item.cat === 'pet') return (cur || 'pet_none') === item.id;
-    return cur === item.id;
+    if (item.id === 'pet_none') {
+      return !state.placed.some(function (p) { var it = ITEM_BY_ID[p.id]; return !!(it && it.cat === 'pet'); });
+    }
+    if (isSingleCat(item.cat)) return state.equipped[item.cat] === item.id;
+    return placedCount(item.id) > 0;
+  }
+  function sortAnyPlaced(arr) {
+    arr.sort(function (a, b) { return (a.z - b.z); });
+    arr.forEach(function (p, i) { p.z = i + 1; });
+  }
+  function sortPlaced() { sortAnyPlaced(state.placed); }
+
+  /* 저장값 → 배치 항목 정리 (좌표·크기·뒤집힘·층 순서 검증) */
+  function normalizePlaced(raw, isPreview) {
+    if (!raw || typeof raw !== 'object') return null;
+    var it = ITEM_BY_ID[raw.id];
+    if (!it || !isMultiCat(it.cat) || it.id === 'pet_none') return null;
+    if (!isPreview && !isOwned(it)) return null;
+    var m = PLACE[it.id];
+    var x = Number(raw.x), y = Number(raw.y);
+    if (!isFinite(x) || !isFinite(y)) { x = m.home[0]; y = m.home[1]; }
+    var sc = Number(raw.scale);
+    if (!isFinite(sc) || sc <= 0) sc = 1;
+    sc = Math.round(clamp(sc, SCALE_MIN, SCALE_MAX) * 100) / 100;
+    var z = Number(raw.z);
+    if (!isFinite(z)) z = 0;
+    return {
+      uid: (typeof raw.uid === 'string' && raw.uid) ? raw.uid : newUid(),
+      id: it.id,
+      x: Math.round(clamp(x, 8, 352) * 10) / 10,
+      y: Math.round(clamp(y, 8, 432) * 10) / 10,
+      scale: sc,
+      flip: !!raw.flip,
+      z: z
+    };
+  }
+
+  /* v14 이하 단일 장착(desk·light·prop·pet) → v15 자유 배치 배열로 자동 변환 */
+  function migrateLegacyPlaced(eq) {
+    var out = [], z = 0;
+    function add(id) {
+      var it = ITEM_BY_ID[id];
+      if (!it || !isMultiCat(it.cat) || !isOwned(it)) return;
+      var m = PLACE[id];
+      if (!m) return;
+      out.push({ uid: newUid(), id: id, x: m.home[0], y: m.home[1], scale: 1, flip: false, z: ++z });
+    }
+    function pick(key, def) {
+      var id = eq[key];
+      var it = (typeof id === 'string') ? ITEM_BY_ID[id] : null;
+      if (it && it.cat === key && isOwned(it) && it.id !== 'pet_none') return id;
+      return def;
+    }
+    var light = pick('light', 'light_base');
+    /* 옛 방에도 창문(기본 창문)은 늘 있었으므로 기본 창문을 함께 배치한다 */
+    add('light_base');
+    if (light && light !== 'light_base') add(light);
+    add(pick('desk', 'desk_basic'));
+    add(pick('prop', null));
+    add(pick('pet', null));
+    return out;
   }
 
   function loadState() {
     var k = keys();
+    var needSave = false;
     state.spent = num(k.spent);
     var ow = readJSON(k.owned);
     var owned = [];
@@ -1016,26 +1224,50 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
       ow.forEach(function (id) { if ((ITEM_BY_ID[id] || AVATAR_BY_ID[id]) && owned.indexOf(id) < 0) owned.push(id); });
     }
     state.owned = owned;
-    var eq = readJSON(k.equipped);
-    if (!eq || typeof eq !== 'object') eq = {};
+
+    var eqRaw = readJSON(k.equipped);
+    if (!eqRaw || typeof eqRaw !== 'object') eqRaw = {};
     var out = {};
-    CATS.forEach(function (c) {
-      var id = eq[c.key];
+    SINGLE_CATS.forEach(function (key) {
+      var id = eqRaw[key];
       var it = (typeof id === 'string') ? ITEM_BY_ID[id] : null;
-      if (it && it.cat === c.key && isOwned(it)) {
-        out[c.key] = (c.key === 'pet' && id === 'pet_none') ? null : id;
-      } else {
-        out[c.key] = DEFAULT_EQUIPPED[c.key];
-      }
+      if (it && it.cat === key && isOwned(it)) out[key] = id;
+      else out[key] = DEFAULT_EQUIPPED[key];
     });
     state.equipped = out;
+
+    var pl = readJSON(k.placed);
+    if (Array.isArray(pl)) {
+      var arr = [];
+      pl.forEach(function (raw) {
+        var e = normalizePlaced(raw, false);
+        if (e && !arr.some(function (q) { return q.uid === e.uid; })) arr.push(e);
+      });
+      sortAnyPlaced(arr);
+      state.placed = arr;
+      if (arr.length !== pl.length) needSave = true;
+    } else {
+      /* 새 자유 배치 저장값이 없으면 옛 단일 장착을 그대로 살려서 변환한다 */
+      state.placed = migrateLegacyPlaced(eqRaw);
+      needSave = true;
+    }
+    if (selected) { var se = findEntry(selected.uid); if (!se) selected = null; else selected.pv = se.pv; }
+    if (needSave) saveState();
   }
 
   function saveState() {
     var k = keys();
+    /* 옛 단일 equipped 키는 벽지·바닥 + 대표 아이템(cloud.js pet_icon 동기화) 호환용으로 계속 저장한다 */
+    var rep = { wall: state.equipped.wall, floor: state.equipped.floor, desk: null, light: null, prop: null, pet: null };
+    state.placed.forEach(function (p) {
+      var it = ITEM_BY_ID[p.id];
+      if (!it || isSingleCat(it.cat) || !(it.cat in rep)) return;
+      if (rep[it.cat] == null) rep[it.cat] = p.id;
+    });
     setLS(k.spent, state.spent);
     setLS(k.owned, JSON.stringify(state.owned));
-    setLS(k.equipped, JSON.stringify(state.equipped));
+    setLS(k.equipped, JSON.stringify(rep));
+    setLS(k.placed, JSON.stringify(state.placed));
     /* 펫·꾸미기 변경도 cloud.js 로 pet_icon 을 동기화한다(디바운스). */
     if (window.GSCloud && typeof window.GSCloud.notifyChange === 'function') {
       try { window.GSCloud.notifyChange(STUDENT); } catch (e) {}
@@ -1960,59 +2192,102 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
       '</g>';
   }
 
+  /* ---------- v15 자유 배치 그리기 ---------- */
+  function placedK(p) { var m = PLACE[p.id]; return (m ? m.base : 1) * (p.scale || 1); }
+  function placedTransform(p) {
+    var m = PLACE[p.id] || { bb: [0, 0, 100, 100], base: 1 };
+    var b = m.bb, k = placedK(p);
+    var sx = p.flip ? -k : k;
+    var cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2;
+    return 'translate(' + (+p.x).toFixed(1) + ' ' + (+p.y).toFixed(1) + ') scale(' + sx.toFixed(3) + ' ' + k.toFixed(3) + ') translate(' + (-cx).toFixed(1) + ' ' + (-cy).toFixed(1) + ')';
+  }
+  function placedArt(id, night) {
+    if (id === 'desk_basic') return fDesk('wood');
+    if (id === 'desk_mint') return fDesk('mint');
+    if (id === 'bed_cloud') return fBedCloud();
+    if (id === 'shelf_books') return fBookshelf();
+    if (id === 'gaming_set') return fGaming();
+    if (id === 'light_base') return windowLayer(night);
+    if (id === 'light_lamp') return lampLayer(false);
+    if (id === 'light_garland') return garlandLayer();
+    if (id === 'light_moon') return moonLampLayer();
+    if (id === 'light_tree') return treeLayer();
+    return OBJ[id] || '';
+  }
+  function placedDrawList() {
+    var list = [];
+    state.placed.forEach(function (p) { list.push({ p: p, pv: false, z: p.z || 0 }); });
+    preview.placed.forEach(function (p, i) { list.push({ p: p, pv: true, z: 9000 + i }); });
+    list.sort(function (a, b) { return a.z - b.z; });
+    return list;
+  }
+  function placedLayer(night) {
+    var out = '';
+    placedDrawList().forEach(function (e) {
+      var p = e.p, m = PLACE[p.id];
+      if (!m) return;
+      var it = ITEM_BY_ID[p.id] || {};
+      var b = m.bb;
+      var cls = 'placed-item' + (e.pv ? ' pv' : '') + (selected && selected.uid === p.uid ? ' selected' : '');
+      var art = placedArt(p.id, night);
+      out += '<g class="' + cls + '" data-uid="' + esc(p.uid) + '" data-id="' + p.id + '" data-cat="' + (it.cat || '') + '" data-pv="' + (e.pv ? '1' : '0') + '" transform="' + placedTransform(p) + '">' +
+        '<rect class="placed-hit" x="' + b[0] + '" y="' + b[1] + '" width="' + b[2] + '" height="' + b[3] + '" rx="6" fill="#FFFFFF" fill-opacity="0" stroke="none" pointer-events="all"></rect>' +
+        (it.cat === 'pet' ? '<g class="pet-bob">' + art + '</g>' : art) +
+        '</g>';
+    });
+    return out;
+  }
+  function selFrameSvg() {
+    var e = selectedEntry();
+    if (!e) return '';
+    var p = e.p, m = PLACE[p.id];
+    if (!m) return '';
+    var k = placedK(p);
+    var w = Math.max(18, m.bb[2] * k), h = Math.max(18, m.bb[3] * k);
+    var x = p.x - w / 2, y = p.y - h / 2;
+    var out = '<g class="sel-frame" data-uid="' + esc(p.uid) + '" pointer-events="none">';
+    out += '<rect class="sf-box" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="7"/>';
+    [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].forEach(function (c) {
+      out += '<circle class="sf-handle" cx="' + c[0].toFixed(1) + '" cy="' + c[1].toFixed(1) + '" r="4.8"/>';
+    });
+    return out + '</g>';
+  }
+
   function renderRoom() {
     var eq = roomEffective();
-    var desky = (eq.desk === 'desk_basic' || eq.desk === 'desk_mint');
     var night = (eq.wall === 'wall_star');
     var svg = '<defs>' + SVG_DEFS + '</defs>';
     svg += wallLayer(eq.wall);
     svg += floorLayer(eq.floor);
     svg += baseboardLayer();
-    svg += windowLayer(night);
-    if (eq.light === 'light_garland') svg += garlandLayer();
-    if (eq.light === 'light_moon') svg += moonLampLayer();
-    if (eq.prop === 'prop_shelf') svg += place('prop_shelf', 110, 58, 0.95);
-
-    svg += furnitureLayer(eq.desk);
-
-    if (eq.light === 'light_lamp') svg += lampLayer(desky);
-
-    /* 소품 — 책상 위 또는 바닥 (한 번에 하나만 장착) */
-    if (eq.prop === 'prop_plant') {
-      if (desky) svg += place('prop_plant', 130, 220, 0.42);
-      else svg += place('prop_plant', 14, 374, 0.46);
-    } else if (eq.prop === 'prop_globe') {
-      if (desky) svg += place('prop_globe', 176, 216, 0.46);
-      else svg += place('prop_globe', 16, 366, 0.50);
-    }
-
-    if (eq.light === 'light_tree') svg += treeLayer();
-
-    var leftSide = (eq.desk === 'bed_cloud');
-    if (eq.prop === 'prop_monstera') {
-      if (leftSide) svg += place('prop_monstera', 14, 356, 0.72);
-      else svg += place('prop_monstera', 278, 356, 0.72);
-    } else if (eq.prop === 'prop_tank') {
-      if (leftSide) svg += place('prop_tank', 14, 354, 0.74);
-      else svg += place('prop_tank', 282, 354, 0.74);
-    }
-
-    /* 펫 */
-    if (eq.pet) {
-      svg += '<g class="pet-bob">' + place(eq.pet, 138, 350, 0.84) + '</g>';
-    }
-
-    /* 내 아바타 (v12) — 책상 옆 바닥 */
+    svg += placedLayer(night);
+    svg += selFrameSvg();
+    /* 내 아바타 — 방 안을 산책하며 앞을 지나간다 */
     svg += avatarLayer(eq);
 
     var roomSvg = $('roomSvg');
     roomSvg.innerHTML = svg;
+    var reps = { desk: null, light: null, prop: null, pet: null };
+    var ids = [], poss = [];
+    state.placed.forEach(function (p) {
+      var it = ITEM_BY_ID[p.id];
+      if (!it) return;
+      if (!isSingleCat(it.cat) && reps[it.cat] == null) reps[it.cat] = p.id;
+      ids.push(p.id);
+      poss.push(p.id + '@' + (+p.x).toFixed(1) + ',' + (+p.y).toFixed(1) + ',' + (p.scale || 1) + ',' + (p.flip ? 1 : 0) + ',' + (p.z || 0));
+    });
     roomSvg.setAttribute('data-wall', eq.wall);
     roomSvg.setAttribute('data-floor', eq.floor);
-    roomSvg.setAttribute('data-desk', eq.desk);
-    roomSvg.setAttribute('data-light', eq.light);
-    roomSvg.setAttribute('data-prop', eq.prop || 'none');
-    roomSvg.setAttribute('data-pet', eq.pet || 'none');
+    roomSvg.setAttribute('data-desk', reps.desk || 'none');
+    roomSvg.setAttribute('data-light', reps.light || 'none');
+    roomSvg.setAttribute('data-prop', reps.prop || 'none');
+    roomSvg.setAttribute('data-pet', reps.pet || 'none');
+    roomSvg.setAttribute('data-placed', String(state.placed.length));
+    roomSvg.setAttribute('data-placed-ids', ids.join(','));
+    roomSvg.setAttribute('data-placed-pos', poss.join('|'));
+    roomSvg.setAttribute('data-preview-placed', preview.placed.map(function (p) { return p.id; }).join(','));
+    roomSvg.setAttribute('data-selected', selectedEntry() ? selected.uid : '');
+    roomSvg.setAttribute('data-edit', editMode ? 'on' : 'off');
     roomSvg.setAttribute('data-avatar-show', avatar.show ? 'true' : 'false');
     roomSvg.setAttribute('data-avatar-gender', avatar.gender);
     roomSvg.setAttribute('data-avatar-skin', avatar.skin);
@@ -2109,7 +2384,18 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
   }
 
   function avFreeCardHtml(kind, id, name, ico, on, hintOn, hintOff) {
-    var cfg = avCfgWith(avEffective(), kind, id);
+    var cfg;
+    if (kind === 'gender') {
+      /* 성별 카드 썸네일은 지금 착용 중인 헤어·옷과 무관하게 그 성별의 기본 얼굴 + 기본 헤어로 고정 */
+      var e0 = avEffective();
+      cfg = {
+        gender: id, skin: e0.skin, face: e0.face,
+        hair: defaultHair(id), hairColor: e0.hairColor,
+        outfit: defaultOutfit(), hat: 'hat_none', acc: 'acc_none', bare: true
+      };
+    } else {
+      cfg = avCfgWith(avEffective(), kind, id);
+    }
     var zoom = (kind === 'skin') ? 'z-face' : 'z-full';
     return '<button type="button" class="item-card av-card ' + (on ? 'equipped' : 'owned') + '" data-av-kind="' + kind + '" data-av-id="' + id + '" data-state="' + (on ? 'equipped' : 'owned') + '" aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(name) + '">' +
       '<span class="art">' + avThumbHtml(cfg, zoom) + '</span>' +
@@ -2250,24 +2536,54 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
     var c = readCoins();
     var html = '';
     ITEMS.filter(function (it) { return it.cat === state.tab; }).forEach(function (it) {
-      var owned = isOwned(it), eq = isEquipped(it), pv = (preview.room[it.cat] === it.id);
-      var st = pv ? 'previewing' : (eq ? 'equipped' : (owned ? 'owned' : 'unowned'));
-      var badge, hint;
-      if (pv) {
-        badge = '<span class="badge preview">👀 미리보기</span>';
-        hint = '눌러서 미리보기 취소';
-      } else if (eq) {
-        badge = '<span class="badge equipped">✓ 장착중</span>';
-        hint = it.price === 0 ? '기본 아이템' : '눌러서 해제';
-      } else if (owned) {
-        badge = it.price === 0 ? '<span class="badge base">기본</span>' : '<span class="badge owned">보유</span>';
-        hint = it.price === 0 ? '기본 아이템' : '눌러서 장착';
+      var owned = isOwned(it), eq = false, pv = false, cnt = 0;
+      var st, badge, hint;
+      if (it.id === 'pet_none') {
+        var anyPet = state.placed.some(function (p) { var x = ITEM_BY_ID[p.id]; return !!(x && x.cat === 'pet'); });
+        pv = preview.placed.some(function (p) { var x = ITEM_BY_ID[p.id]; return !!(x && x.cat === 'pet'); });
+        eq = !anyPet && !pv;
+        st = pv ? 'previewing' : (anyPet ? 'owned' : 'equipped');
+        badge = eq ? '<span class="badge base">기본</span>' : (pv ? '<span class="badge preview">👀 미리보기</span>' : '<span class="badge owned">🐾 펫 있음</span>');
+        hint = eq ? '지금은 펫이 없어요' : '눌러서 펫 모두 치우기';
+      } else if (isMultiCat(it.cat)) {
+        cnt = placedCount(it.id);
+        pv = preview.placed.some(function (p) { return p.id === it.id; });
+        st = pv ? 'previewing' : (cnt > 0 ? 'equipped' : (owned ? 'owned' : 'unowned'));
+        if (pv) {
+          badge = '<span class="badge preview">👀 미리보기</span>';
+          hint = '눌러서 미리보기 취소';
+        } else if (cnt > 0) {
+          badge = '<span class="badge equipped">✓ ' + cnt + '개 배치</span>';
+          hint = cnt >= MAX_PER_ITEM ? '최대 ' + MAX_PER_ITEM + '개까지 배치했어요' : '눌러서 하나 더 추가';
+        } else if (owned) {
+          badge = '<span class="badge owned">보유</span>';
+          hint = '눌러서 방에 배치';
+        } else {
+          var can = c.avail >= it.price;
+          badge = '<span class="badge price' + (can ? '' : ' cant') + '">🪙 ' + it.price + '</span>';
+          hint = '눌러서 미리 보기';
+        }
       } else {
-        var can = c.avail >= it.price;
-        badge = '<span class="badge price' + (can ? '' : ' cant') + '">🪙 ' + it.price + '</span>';
-        hint = '눌러서 미리 보기';
+        eq = isEquipped(it);
+        pv = (preview.room[it.cat] === it.id);
+        st = pv ? 'previewing' : (eq ? 'equipped' : (owned ? 'owned' : 'unowned'));
+        if (pv) {
+          badge = '<span class="badge preview">👀 미리보기</span>';
+          hint = '눌러서 미리보기 취소';
+        } else if (eq) {
+          badge = '<span class="badge equipped">✓ 장착중</span>';
+          hint = it.price === 0 ? '기본 아이템' : '눌러서 해제';
+        } else if (owned) {
+          badge = it.price === 0 ? '<span class="badge base">기본</span>' : '<span class="badge owned">보유</span>';
+          hint = it.price === 0 ? '기본 아이템' : '눌러서 장착';
+        } else {
+          var can2 = c.avail >= it.price;
+          badge = '<span class="badge price' + (can2 ? '' : ' cant') + '">🪙 ' + it.price + '</span>';
+          hint = '눌러서 미리 보기';
+        }
       }
-      html += '<button type="button" class="item-card ' + st + '" data-item="' + it.id + '" data-cat="' + it.cat + '" data-state="' + st + '" aria-pressed="' + (eq ? 'true' : 'false') + '" aria-label="' + esc(it.name) + '">' +
+      var pressed = (it.id === 'pet_none') ? eq : (isMultiCat(it.cat) ? (cnt > 0 || pv) : eq);
+      html += '<button type="button" class="item-card ' + st + '" data-item="' + it.id + '" data-cat="' + it.cat + '" data-state="' + st + '" data-count="' + cnt + '" aria-pressed="' + (pressed ? 'true' : 'false') + '" aria-label="' + esc(it.name) + '">' +
         '<span class="art">' + previewArt(it) + '</span>' +
         '<span class="nm">' + esc(it.name) + '</span>' +
         badge +
@@ -2291,6 +2607,7 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
     syncSoundBtn();
     syncAvatarVisBtn();
     renderPreviewBar();
+    renderToolbar();
   }
 
   /* =========================================================
@@ -2300,14 +2617,19 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
      · [원래대로] 또는 새로고침 → 구매하지 않은 미리보기는 사라지고 원래 모습으로 복귀
      ========================================================= */
   function equipNow(item) {
-    state.equipped[item.cat] = (item.id === 'pet_none') ? null : item.id;
+    /* 단일 장착(벽지·바닥) — 방 전체에 하나만 */
+    state.equipped[item.cat] = item.id;
   }
 
   function previewList() {
     var out = [];
     Object.keys(preview.room).forEach(function (cat) {
       var it = ITEM_BY_ID[preview.room[cat]];
-      if (it) out.push({ item: it, cat: cat, kind: 'room' });
+      if (it && isSingleCat(cat)) out.push({ item: it, cat: cat, kind: 'room', single: true });
+    });
+    (preview.placed || []).forEach(function (p) {
+      var it = ITEM_BY_ID[p.id];
+      if (it) out.push({ item: it, cat: it.cat, kind: 'room', placed: p });
     });
     Object.keys(preview.avatar).forEach(function (cat) {
       var it = AVATAR_BY_ID[preview.avatar[cat]];
@@ -2319,7 +2641,7 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
     return previewList().reduce(function (s, p) { return s + p.item.price; }, 0);
   }
   function clearPreview() {
-    preview.room = {}; preview.avatar = {};
+    preview.room = {}; preview.avatar = {}; preview.placed = [];
   }
   function hasPreview() { return previewList().length > 0; }
 
@@ -2369,7 +2691,8 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
     setTimeout(function () { card.classList.remove('bought'); }, 750);
   }
 
-  /* 미리보기 중인 아이템 한 번에 구매 — 이때만 코인이 차감되고 저장된다 */
+  /* 미리보기 중인 아이템 한 번에 구매 — 이때만 코인이 차감되고 저장된다
+     · 미리 보기로 방에 임시로 꺼내 둔 가구·소품·펫은 그 자리·크기·방향 그대로 영구 배치된다 */
   function buyPreview() {
     var list = previewList();
     if (!list.length) return;
@@ -2381,15 +2704,22 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
       return;
     }
     var names = [];
+    var lastPlacedUid = null, hadPvSel = !!(selected && selected.pv);
     list.forEach(function (p) {
       var it = p.item;
       if (state.owned.indexOf(it.id) < 0) state.owned.push(it.id);
       state.spent += it.price;
       if (p.kind === 'avatar') avatar[it.cat] = it.id;
-      else equipNow(it);
+      else if (p.placed) {
+        state.placed.push({ uid: p.placed.uid, id: p.placed.id, x: p.placed.x, y: p.placed.y, scale: p.placed.scale, flip: p.placed.flip, z: 999 + state.placed.length });
+        lastPlacedUid = p.placed.uid;
+      } else equipNow(it);
       names.push(it.name);
     });
     clearPreview();
+    sortPlaced();
+    if (lastPlacedUid) selected = { uid: lastPlacedUid, pv: false };
+    else if (hadPvSel) selected = null;
     saveState();
     saveAvatar();
     renderAll();
@@ -2401,21 +2731,20 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
 
   function revertPreview() {
     if (!hasPreview()) return;
+    var hadPvSel = !!(selected && selected.pv);
     clearPreview();
+    if (hadPvSel) selected = null;
     renderAll();
     sfx('unequip');
     toast('↩️ 원래 모습으로 돌아왔어요');
   }
 
-  function onItemTap(item) {
-    if (!item) return;
-    var c = readCoins();
+  function onSingleTap(item, c) {
     if (isOwned(item)) {
-      if (preview.room[item.cat] !== undefined) delete preview.room[item.cat];
       if (isEquipped(item)) {
         if (item.price === 0) {
           sfx('tap');
-          toast(item.cat === 'pet' ? '지금은 펫이 없어요!' : '기본 아이템이에요!');
+          toast('기본 아이템이에요!');
           renderAll();
           return;
         }
@@ -2442,6 +2771,75 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
       preview.room[item.cat] = item.id;
       sfx('tap');
       toast('👀 미리 보기! 아래 [구매하기]를 누르면 내 방에 장착돼요');
+    }
+    renderAll();
+  }
+
+  function onItemTap(item) {
+    if (!item) return;
+    var c = readCoins();
+    if (!isMultiCat(item.cat)) { onSingleTap(item, c); return; }
+    /* 펫·친구 '없음' = 모든 펫 치우기 */
+    if (item.id === 'pet_none') {
+      var hadPet = false, hadPetPv = false;
+      preview.placed = preview.placed.filter(function (p) {
+        var it = ITEM_BY_ID[p.id];
+        if (it && it.cat === 'pet') { hadPetPv = true; if (selected && selected.uid === p.uid) selected = null; return false; }
+        return true;
+      });
+      var before = state.placed.length;
+      state.placed = state.placed.filter(function (p) {
+        var it = ITEM_BY_ID[p.id];
+        if (it && it.cat === 'pet') { hadPet = true; if (selected && selected.uid === p.uid) selected = null; return false; }
+        return true;
+      });
+      if (!hadPet && !hadPetPv) { sfx('tap'); toast('지금은 펫이 없어요! 위에서 펫을 골라 배치해 보세요'); renderAll(); return; }
+      sortPlaced();
+      if (hadPet) saveState();
+      renderAll();
+      sfx('unequip');
+      toast('🐾 펫을 모두 치웠어요');
+      return;
+    }
+    if (isOwned(item)) {
+      var n = placedCount(item.id);
+      if (n >= MAX_PER_ITEM) {
+        sfx('tap');
+        toast('‘' + item.name + '’은(는) ' + MAX_PER_ITEM + '개까지 배치할 수 있어요!');
+        renderAll();
+        return;
+      }
+      var p = makePlaced(item.id);
+      state.placed.push(p);
+      sortPlaced();
+      selected = { uid: p.uid, pv: false };
+      saveState();
+      renderAll();
+      sfx('equip');
+      toast('‘' + item.name + '’ 배치! 방에서 끌어 옮겨 보세요');
+      return;
+    }
+    /* 미보유 → 방에 임시로 미리 보기 (코인 차감 없음 · 저장 안 함 · 기존 배치는 그대로!) */
+    var idx = -1;
+    preview.placed.forEach(function (p, i) { if (p.id === item.id) idx = i; });
+    if (idx >= 0) {
+      var removed = preview.placed[idx];
+      preview.placed.splice(idx, 1);
+      if (selected && selected.uid === removed.uid) selected = null;
+      sfx('unequip');
+      toast('미리보기를 취소했어요');
+    } else {
+      if (preview.placed.length >= 6) {
+        sfx('no');
+        toast('미리보기는 한 번에 6개까지 보여 줄 수 있어요. 먼저 구매하거나 취소해 주세요!');
+        renderAll();
+        return;
+      }
+      var q = makePlaced(item.id);
+      preview.placed.push(q);
+      selected = { uid: q.uid, pv: true };
+      sfx('tap');
+      toast('👀 미리 보기! 아래 [구매하기]를 누르면 이 자리에 그대로 놓여요');
     }
     renderAll();
   }
@@ -2730,6 +3128,308 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
     else { avPos.idleUntil = Date.now() + 500; var l = layerAvatarEl(); if (l && avPos.dir < 0) applyAvDir(); }
   }
 
+  /* =========================================================
+     7-C. v15 자유 배치 편집 — 끌어 옮기기 · 미니 툴바 · 배치 편집 ON/OFF
+     ========================================================= */
+  var drag = null, suppressRoomClick = 0;
+
+  function findEntry(uid) {
+    for (var i = 0; i < state.placed.length; i++) if (state.placed[i].uid === uid) return { p: state.placed[i], pv: false };
+    for (var j = 0; j < preview.placed.length; j++) if (preview.placed[j].uid === uid) return { p: preview.placed[j], pv: true };
+    return null;
+  }
+  function selectedEntry() {
+    if (!selected) return null;
+    var e = findEntry(selected.uid);
+    if (!e) { selected = null; return null; }
+    return e;
+  }
+  function occupiedAt(x, y) {
+    var all = state.placed.concat(preview.placed);
+    for (var i = 0; i < all.length; i++) {
+      var dx = all[i].x - x, dy = all[i].y - y;
+      if (dx * dx + dy * dy < 30 * 30) return true;
+    }
+    return false;
+  }
+  function freeHome(id) {
+    var m = PLACE[id];
+    var offs = [[0, 0], [38, 16], [-38, 16], [0, -30], [76, 34], [-76, 34], [0, 52], [0, -58], [112, 50], [-112, 50], [40, -44], [-40, -44]];
+    for (var i = 0; i < offs.length; i++) {
+      var x = clamp(m.home[0] + offs[i][0], 20, 340), y = clamp(m.home[1] + offs[i][1], 20, 424);
+      if (!occupiedAt(x, y)) return [x, y];
+    }
+    return [clamp(m.home[0] + (Math.random() * 80 - 40), 20, 340), clamp(m.home[1] + (Math.random() * 50 - 25), 20, 424)];
+  }
+  function makePlaced(id) {
+    var h = freeHome(id);
+    var z = 0;
+    state.placed.concat(preview.placed).forEach(function (p) { if (p.z > z) z = p.z; });
+    return { uid: newUid(), id: id, x: Math.round(h[0]), y: Math.round(h[1]), scale: 1, flip: false, z: z + 1 };
+  }
+
+  function selFrameNode() {
+    /* 전체 방을 다시 그리지 않고(innerHTML 교체 X — 터치 드래그 중 대상이 사라지지 않게) 선택 프레임 요소만 만든다 */
+    var e = selectedEntry();
+    if (!e) return null;
+    var p = e.p, m = PLACE[p.id];
+    if (!m) return null;
+    var NS = 'http://www.w3.org/2000/svg';
+    var k = placedK(p);
+    var w = Math.max(18, m.bb[2] * k), h = Math.max(18, m.bb[3] * k);
+    var x = p.x - w / 2, y = p.y - h / 2;
+    var g = document.createElementNS(NS, 'g');
+    g.setAttribute('class', 'sel-frame');
+    g.setAttribute('data-uid', p.uid);
+    g.setAttribute('pointer-events', 'none');
+    var rect = document.createElementNS(NS, 'rect');
+    rect.setAttribute('class', 'sf-box');
+    rect.setAttribute('x', x.toFixed(1)); rect.setAttribute('y', y.toFixed(1));
+    rect.setAttribute('width', w.toFixed(1)); rect.setAttribute('height', h.toFixed(1));
+    rect.setAttribute('rx', '7');
+    g.appendChild(rect);
+    [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].forEach(function (c) {
+      var ci = document.createElementNS(NS, 'circle');
+      ci.setAttribute('class', 'sf-handle');
+      ci.setAttribute('cx', c[0].toFixed(1)); ci.setAttribute('cy', c[1].toFixed(1)); ci.setAttribute('r', '4.8');
+      g.appendChild(ci);
+    });
+    return g;
+  }
+  function applySelectionVisual() {
+    var svg = $('roomSvg');
+    if (!svg) return;
+    Array.prototype.forEach.call(svg.querySelectorAll('.placed-item.selected'), function (el) { el.classList.remove('selected'); });
+    Array.prototype.forEach.call(svg.querySelectorAll('.sel-frame'), function (el) { if (el.parentNode) el.parentNode.removeChild(el); });
+    var e = selectedEntry();
+    if (e) {
+      var gi = svg.querySelector('.placed-item[data-uid="' + e.p.uid + '"]');
+      if (gi) gi.classList.add('selected');
+      var node = selFrameNode();
+      if (node) {
+        var av = svg.querySelector('.layer-avatar');
+        if (av && av.parentNode) av.parentNode.insertBefore(node, av); else svg.appendChild(node);
+      }
+    }
+    svg.setAttribute('data-selected', e ? e.p.uid : '');
+  }
+
+  function selectPlaced(uid) {
+    if (!uid) {
+      if (selected) { selected = null; applySelectionVisual(); renderToolbar(); }
+      return;
+    }
+    var e = findEntry(uid);
+    if (!e) return;
+    selected = { uid: uid, pv: e.pv };
+    applySelectionVisual();
+    renderToolbar();
+  }
+
+  function renderToolbar() {
+    var tb = $('placeToolbar');
+    if (!tb) return;
+    var e = selectedEntry();
+    if (!e) {
+      tb.hidden = true;
+      var w0 = $('roomWrap'); if (w0) w0.classList.remove('has-sel');
+      return;
+    }
+    var p = e.p, it = ITEM_BY_ID[p.id] || {};
+    var ico = it.cat === 'desk' ? '🪑' : it.cat === 'light' ? '💡' : it.cat === 'prop' ? '🪴' : '🐾';
+    $('ptName').textContent = ico + ' ' + (it.name || '') + (e.pv ? ' (미리 보기)' : '') + ' · ' + Math.round((p.scale || 1) * 100) + '%';
+    $('ptFlip').setAttribute('aria-pressed', p.flip ? 'true' : 'false');
+    var sc = p.scale || 1;
+    $('ptSmall').disabled = sc <= SCALE_MIN + 0.001;
+    $('ptBig').disabled = sc >= SCALE_MAX - 0.001;
+    var idx = state.placed.indexOf(p);
+    var canFront = !e.pv && idx >= 0 && idx < state.placed.length - 1;
+    var canBack = !e.pv && idx > 0;
+    $('ptFront').disabled = !canFront;
+    $('ptBack').disabled = !canBack;
+    tb.hidden = false;
+    var w1 = $('roomWrap'); if (w1) w1.classList.add('has-sel');
+  }
+
+  function ptScale(delta) {
+    var e = selectedEntry();
+    if (!e) return;
+    var cur = e.p.scale || 1;
+    var ns = Math.round(clamp(cur + delta, SCALE_MIN, SCALE_MAX) * 10) / 10;
+    if (Math.abs(ns - cur) < 0.001) { sfx('tap'); return; }
+    e.p.scale = ns;
+    if (!e.pv) saveState();
+    sfx('tap');
+    if (!e.pv) toast('크기 ' + Math.round(ns * 100) + '%');
+    renderRoom();
+    renderToolbar();
+  }
+  function ptFlipToggle() {
+    var e = selectedEntry();
+    if (!e) return;
+    e.p.flip = !e.p.flip;
+    if (!e.pv) saveState();
+    sfx('equip');
+    toast(e.p.flip ? '↔️ 좌우 반전!' : '↔️ 원래 방향!');
+    renderRoom();
+    renderToolbar();
+  }
+  function ptMoveZ(dir) {
+    var e = selectedEntry();
+    if (!e) return;
+    if (e.pv) { sfx('no'); toast('구매한 뒤에 순서를 바꿀 수 있어요!'); return; }
+    var arr = state.placed, i = arr.indexOf(e.p), j = i + dir;
+    if (i < 0 || j < 0 || j >= arr.length) {
+      sfx('tap');
+      toast(dir > 0 ? '이미 맨 앞이에요!' : '이미 맨 뒤에요!');
+      return;
+    }
+    var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+    arr.forEach(function (q, k) { q.z = k + 1; });   /* 배열 순서 = 뒤→앞 그리기 순서 (z 재정렬) */
+    saveState();
+    sfx('tap');
+    toast(dir > 0 ? '⬆️ 앞으로 가져왔어요!' : '⬇️ 뒤로 보냈어요!');
+    renderRoom();
+    renderToolbar();
+  }
+  function ptRemove() {
+    var e = selectedEntry();
+    if (!e) return;
+    var it = ITEM_BY_ID[e.p.id] || {};
+    if (e.pv) {
+      preview.placed = preview.placed.filter(function (p) { return p.uid !== e.p.uid; });
+      selected = null;
+      renderAll();
+      sfx('unequip');
+      toast('미리보기에서 ‘' + (it.name || '') + '’을(를) 뺐어요');
+      return;
+    }
+    state.placed = state.placed.filter(function (p) { return p.uid !== e.p.uid; });
+    sortPlaced();
+    selected = null;
+    saveState();
+    renderAll();
+    sfx('unequip');
+    toast('📦 ‘' + (it.name || '') + '’을(를) 방에서 치웠어요 — 상점에서 다시 배치할 수 있어요');
+  }
+
+  function syncEditBtn() {
+    var b = $('editModeBtn');
+    if (!b) return;
+    b.textContent = editMode ? '✏️ 편집 ON' : '✏️ 편집 OFF';
+    b.setAttribute('aria-pressed', editMode ? 'true' : 'false');
+    b.setAttribute('aria-label', editMode ? '배치 편집 끄기' : '배치 편집 켜기');
+    var svg = $('roomSvg');
+    if (svg) svg.setAttribute('data-edit', editMode ? 'on' : 'off');
+    var w = $('roomWrap');
+    if (w) w.classList.toggle('edit-on', editMode);
+  }
+  function setEditMode(on) {
+    editMode = !!on;
+    setLS('room_edit', editMode ? '1' : '0');
+    syncEditBtn();
+    renderRoom();
+  }
+
+  /* ---------- 방 SVG 포인터 드래그 (모바일 터치 · 마우스 공용) ---------- */
+  function roomSvgPoint(e) {
+    var rc = $('roomSvg').getBoundingClientRect();
+    return { x: (e.clientX - rc.left) / rc.width * 360, y: (e.clientY - rc.top) / rc.height * 440, px: rc.width / 360 };
+  }
+  function placedUnderPoint(x, y) {
+    try {
+      var stack = document.elementsFromPoint(x, y) || [];
+      for (var i = 0; i < stack.length; i++) {
+        var gi = stack[i].closest ? stack[i].closest('.placed-item') : null;
+        if (gi) return gi;
+      }
+    } catch (er) {}
+    return null;
+  }
+  function roomSvgPointerDown(e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    var t = e.target;
+    var g = (t && t.closest) ? t.closest('.placed-item') : null;
+    /* ✏️ 배치 편집 ON 이거나, 편집 중인 아이템(선택된 것)이 아바타 뒤에 있을 때: 아바타보다 그 아이템을 먼저 잡는다 */
+    if (!g && (editMode || selected) && t && t.closest && t.closest('.layer-avatar')) {
+      var gi0 = placedUnderPoint(e.clientX, e.clientY);
+      if (gi0 && (editMode || (selected && gi0.getAttribute('data-uid') === selected.uid))) g = gi0;
+    }
+    if (!g) return;
+    var uid = g.getAttribute('data-uid');
+    var e0 = findEntry(uid);
+    if (!e0) return;
+    if (e.preventDefault) e.preventDefault();
+    e.stopPropagation();
+    suppressRoomClick = Date.now() + 500;
+    selectPlaced(uid);
+    var sp = roomSvgPoint(e);
+    var svg = $('roomSvg');
+    drag = {
+      uid: uid, pv: e0.pv, pid: e.pointerId,
+      sx: sp.x, sy: sp.y, px: sp.px,
+      ox: e0.p.x, oy: e0.p.y,
+      moved: false,
+      g: svg.querySelector('.placed-item[data-uid="' + uid + '"]'),
+      fr: svg.querySelector('.sel-frame')
+    };
+    window.addEventListener('pointermove', roomSvgPointerMove, { passive: false });
+    window.addEventListener('pointerup', roomSvgPointerUp);
+    window.addEventListener('pointercancel', roomSvgPointerUp);
+  }
+  function roomSvgPointerMove(e) {
+    if (!drag) return;
+    if (drag.pid != null && e.pointerId != null && e.pointerId !== drag.pid) return;
+    var sp = roomSvgPoint(e);
+    var dx = sp.x - drag.sx, dy = sp.y - drag.sy;
+    if (!drag.moved) {
+      if (Math.sqrt(dx * dx + dy * dy) * (drag.px || 1) < 4) return;
+      drag.moved = true;
+      if (drag.g) drag.g.classList.add('dragging');
+    }
+    if (e.preventDefault) e.preventDefault();
+    var ent = findEntry(drag.uid);
+    if (!ent) return;
+    var p = ent.p;
+    p.x = Math.round(clamp(drag.ox + dx, 12, 348) * 10) / 10;
+    p.y = Math.round(clamp(drag.oy + dy, 12, 428) * 10) / 10;
+    if (drag.g) drag.g.setAttribute('transform', placedTransform(p));
+    if (drag.fr) drag.fr.setAttribute('transform', 'translate(' + (p.x - drag.ox).toFixed(1) + ' ' + (p.y - drag.oy).toFixed(1) + ')');
+  }
+  function roomSvgPointerUp(e) {
+    if (!drag) return;
+    if (e && drag.pid != null && e.pointerId != null && e.pointerId !== drag.pid) return;
+    var d = drag;
+    drag = null;
+    window.removeEventListener('pointermove', roomSvgPointerMove);
+    window.removeEventListener('pointerup', roomSvgPointerUp);
+    window.removeEventListener('pointercancel', roomSvgPointerUp);
+    suppressRoomClick = Date.now() + 500;
+    var ent = findEntry(d.uid);
+    if (d.moved && ent) {
+      if (!d.pv) saveState();
+      sfx('tap');
+      var nm = (ITEM_BY_ID[ent.p.id] || {}).name || '';
+      toast(d.pv ? '👀 미리 보기를 옮겼어요 — [구매하기]를 누르면 이 자리에 놓여요' : ('‘' + nm + '’ 위치를 옮겼어요!'));
+    }
+    renderAll();
+  }
+
+  $('roomSvg').addEventListener('pointerdown', roomSvgPointerDown);
+  $('placeToolbar').addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+  $('ptClose').addEventListener('click', function () { sfx('tap'); selectPlaced(null); });
+  $('ptFlip').addEventListener('click', function () { ptFlipToggle(); });
+  $('ptSmall').addEventListener('click', function () { ptScale(-0.1); });
+  $('ptBig').addEventListener('click', function () { ptScale(0.1); });
+  $('ptFront').addEventListener('click', function () { ptMoveZ(1); });
+  $('ptBack').addEventListener('click', function () { ptMoveZ(-1); });
+  $('ptRemove').addEventListener('click', function () { ptRemove(); });
+  $('editModeBtn').addEventListener('click', function () {
+    setEditMode(!editMode);
+    sfx(editMode ? 'equip' : 'tap');
+    toast(editMode ? '✏️ 배치 편집 ON — 아이템을 끌어 옮기고, 톡 누르면 편집 툴바가 떠요!' : '✏️ 배치 편집 OFF — 아이템을 톡 누르면 언제든 편집할 수 있어요');
+  });
+
   $('modeRoom').addEventListener('click', function () { setShopMode('room'); });
   $('modeAvatar').addEventListener('click', function () { setShopMode('avatar'); });
   $('avatarVisBtn').addEventListener('click', function () {
@@ -2750,7 +3450,12 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
     });
   }
   $('roomSvg').addEventListener('click', function (e) {
-    if (e.target && e.target.closest && e.target.closest('.layer-avatar')) { reactAvatar(); return; }
+    if (Date.now() < suppressRoomClick) return;      /* 드래그·아이템 터치 직후의 클릭은 무시 */
+    var t = e.target;
+    if (t && t.closest && t.closest('.placed-item')) return;   /* 배치 아이템은 pointer 이벤트로 처리 */
+    if (t && t.closest && t.closest('.layer-avatar')) { reactAvatar(); return; }
+    /* 빈 곳을 톡 누르면 선택 해제 */
+    if (selected) { selected = null; renderAll(); }
     /* 빈 바닥을 톡 누르면 그 위치로 걸어가요 */
     if (!avatar.show || !walkOn) return;
     var svg = $('roomSvg');
@@ -2774,12 +3479,17 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
   function prunePreview() {
     Object.keys(preview.room).forEach(function (cat) {
       var it = ITEM_BY_ID[preview.room[cat]];
-      if (!it || it.cat !== cat || isOwned(it)) delete preview.room[cat];
+      if (!it || it.cat !== cat || !isSingleCat(cat) || isOwned(it)) delete preview.room[cat];
+    });
+    preview.placed = (preview.placed || []).filter(function (p) {
+      var it = ITEM_BY_ID[p.id];
+      return !!(it && isMultiCat(it.cat) && !isOwned(it));
     });
     Object.keys(preview.avatar).forEach(function (cat) {
       var p = AVATAR_BY_ID[preview.avatar[cat]];
       if (!p || p.cat !== cat || isOwned(p)) delete preview.avatar[cat];
     });
+    if (selected) { var e = findEntry(selected.uid); if (!e) selected = null; else selected.pv = e.pv; }
   }
 
   function refreshFromStorage() {
@@ -2792,6 +3502,8 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
   loadState();
   loadAvatar();
   try { walkOn = window.localStorage.getItem('room_walk') !== '0'; } catch (e) { walkOn = true; }
+  try { editMode = window.localStorage.getItem('room_edit') === '1'; } catch (e) { editMode = false; }
+  syncEditBtn();
   renderAll();
   setWalkOn(walkOn);
   avPos.idleUntil = Date.now() + 1200;
@@ -2811,10 +3523,25 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
     get preview() { return preview; },
     get avPos() { return avPos; },
     get walkOn() { return walkOn; },
+    get placed() { return state.placed; },
+    get previewPlaced() { return preview.placed; },
+    get selected() { return selected; },
+    get editMode() { return editMode; },
     get bubble() { return { visible: !$('avBubble').hidden, text: bubble.text, until: bubble.until }; },
     coins: readCoins,
     items: ITEMS,
     cats: CATS,
+    placeMeta: PLACE,
+    maxPerItem: MAX_PER_ITEM,
+    scaleMin: SCALE_MIN,
+    scaleMax: SCALE_MAX,
+    placedCount: placedCount,
+    selectPlaced: selectPlaced,
+    setEditMode: setEditMode,
+    ptScale: ptScale,
+    ptFlip: ptFlipToggle,
+    ptMoveZ: ptMoveZ,
+    ptRemove: ptRemove,
     avatarParts: AVATAR_PARTS,
     avatarCats: AVATAR_CATS,
     genders: AV_GENDERS,
