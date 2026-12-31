@@ -7,7 +7,7 @@
    · 그 밖의 같은 주소 정적 파일은 캐시 우선 → 없으면 네트워크.
    · 내용을 바꿔 배포하면 CACHE 이름의 버전만 올리면 된다.
    ========================================================= */
-const CACHE = 'guwolseo-games-v13';
+const CACHE = 'guwolseo-games-v14';
 const CORE = [
   './',
   './index.html',
@@ -34,6 +34,10 @@ const CORE = [
   './multiply/index.html',
   './room/',
   './room/index.html',
+  './room/avatar/base_girl.webp',
+  './room/avatar/base_boy.webp',
+  './room/avatar/hair_girl_basic.webp',
+  './room/avatar/hair_boy_basic.webp',
   './ranking/',
   './ranking/index.html'
 ];
