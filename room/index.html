@@ -448,6 +448,88 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
 .room-foot .room-link{ padding:0 10px; font-size:12px; }
 .av-toggle.edit{ background:#F1ECFF; border-color:#D6C9F7; color:#4B2FA8; }
 .av-toggle.edit[aria-pressed="true"]{ background:#6842D9; border-color:#4827A8; color:#fff; }
+
+/* ---------- v17: 방 비우기 · 📦 보관함 · 확인 모달 ---------- */
+body.modal-open{ overflow:hidden; }
+.room-actions{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:2px 3px 6px; }
+.room-act{
+  display:flex; align-items:center; justify-content:center; gap:5px; min-height:48px; padding:0 6px;
+  border-radius:16px; border:2px solid #E7DCC8; background:#FFFFFF; color:var(--ink);
+  font-size:13.5px; font-weight:800; white-space:nowrap; box-shadow:0 4px 0 #E3D5BC; min-width:0;
+}
+.room-act .ra-ico{ font-size:16px; line-height:1; }
+.room-act .ra-cnt{
+  display:inline-flex; align-items:center; justify-content:center; min-width:22px; height:22px; padding:0 6px;
+  border-radius:999px; background:#FFFFFF; border:1.5px solid currentColor; font-size:11.5px; font-weight:800; line-height:1;
+}
+.room-act.storage{ background:#EEF7FF; border-color:#B5D8F7; color:#1B5E9E; box-shadow:0 4px 0 #B5D8F7; }
+.room-act.clear{ background:#FFF1EC; border-color:#FFD3C4; color:#A33A1A; box-shadow:0 4px 0 #FFD3C4; }
+.room-act:active{ transform:translateY(2px); box-shadow:none; }
+.room-act:disabled{ opacity:.45; box-shadow:none; cursor:default; }
+
+.storage-modal{ z-index:9500; padding:10px; }
+.confirm-modal{ z-index:9600; padding:10px; }
+#toast{ z-index:9700; }
+.storage-dlg{
+  width:min(520px,100%); max-height:90dvh; padding:12px 12px 10px; gap:7px;
+  border-radius:22px; border:2px solid #CFE2F7; box-shadow:0 5px 0 #B5D8F7, 0 16px 40px rgba(24,52,90,.36);
+}
+.st-head{ display:flex; align-items:center; gap:8px; }
+.st-head h2{ flex:1 1 auto; min-width:0; font-size:19px; }
+.st-close{
+  flex:0 0 auto; min-width:40px; min-height:40px; border-radius:12px; background:#EEF3FF; border:1.5px solid #C7D7FA;
+  color:#2C4FA8; font-size:14px; font-weight:800; display:inline-flex; align-items:center; justify-content:center;
+}
+.st-note{
+  margin:0; padding:7px 10px; border-radius:12px; background:#EFF7FF; border:1.5px solid #CBE2F8;
+  font-size:11.8px; font-weight:800; color:#1B5E9E; line-height:1.42; word-break:keep-all;
+}
+.st-filters{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+.st-filter{
+  min-height:40px; padding:2px 4px; border-radius:12px; border:2px solid var(--line); background:var(--chip);
+  color:#6B6350; font-size:12px; font-weight:800; white-space:nowrap; box-shadow:0 2px 0 var(--line);
+}
+.st-filter[aria-selected="true"]{ background:var(--purple); border-color:var(--purple-deep); color:#fff; box-shadow:0 2px 0 var(--purple-deep); }
+.st-filter:active{ transform:translateY(1px); box-shadow:none; }
+.st-grid{
+  flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch;
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:2px 1px 4px; align-content:start;
+}
+@media (min-width:460px){ .st-grid{ grid-template-columns:repeat(3,minmax(0,1fr)); } }
+.st-empty{ grid-column:1 / -1; margin:0; padding:26px 8px; text-align:center; font-size:13px; font-weight:800; color:#8A7E68; line-height:1.5; }
+.st-card{
+  display:flex; flex-direction:column; align-items:stretch; text-align:center;
+  padding:7px 7px 8px; border-radius:16px; background:#FFFFFF; border:2px solid #E7DCC8; box-shadow:0 3px 0 #E3D5BC; min-width:0;
+}
+.st-card.placed{ border-color:var(--purple); background:#F7F2FF; box-shadow:0 3px 0 #C9B8F5; }
+.st-card .st-art{ height:82px; display:flex; align-items:center; justify-content:center; background:#FBF6EC; border-radius:12px; padding:3px; margin-bottom:5px; overflow:hidden; }
+.st-card.placed .st-art{ background:#FFFFFF; }
+.st-card .st-art img.furn-thumb{ display:block; width:100%; height:100%; object-fit:contain; }
+.st-card .st-art svg{ display:block; width:100%; height:100%; }
+.st-card .st-nm{ font-size:12.5px; font-weight:800; line-height:1.25; color:var(--ink); word-break:keep-all; }
+.st-card .badge{
+  align-self:center; display:inline-flex; align-items:center; gap:3px; margin-top:4px; padding:2px 8px;
+  border-radius:999px; min-height:21px; font-size:11.5px; font-weight:800; white-space:nowrap; border:1.5px solid transparent;
+}
+.badge.stored{ background:#F1EEF3; border-color:#D9D2E0; color:#6E6684; }
+.st-btns{ display:flex; gap:5px; margin-top:6px; }
+.st-btn{
+  flex:1 1 0; min-width:0; min-height:40px; padding:3px 3px; border-radius:12px;
+  background:#FFF3DC; border:1.5px solid #E7D2A8; box-shadow:0 3px 0 #E7D2A8; color:#7A5A2B;
+  font-size:11.5px; font-weight:800; white-space:nowrap; line-height:1.15;
+}
+.st-btn.place{ background:#EAF7F1; border-color:#9FE0C6; box-shadow:0 3px 0 #9FE0C6; color:#0A6B57; }
+.st-btn.more{ background:#F1ECFF; border-color:#D0BFF6; box-shadow:0 3px 0 #D0BFF6; color:#4B2FA8; }
+.st-btn.put{ background:#FFF1EC; border-color:#FFD3C4; box-shadow:0 3px 0 #FFD3C4; color:#A33A1A; }
+.st-btn[disabled]{ opacity:.5; box-shadow:none; }
+.st-btn:active{ transform:translateY(2px); box-shadow:none; }
+.st-foot{ display:flex; align-items:center; gap:8px; padding-top:2px; }
+.st-count{ flex:1 1 auto; min-width:0; font-size:11.5px; font-weight:800; color:#6B6790; }
+.st-reset{
+  flex:0 0 auto; min-height:40px; padding:0 12px; border-radius:12px; background:#F4EEE2; border:2px solid #E0D5BF;
+  color:#5B4F3A; font-size:12.5px; font-weight:800; white-space:nowrap;
+}
+.st-reset:active{ transform:translateY(1px); }
 </style>
 </head>
 <body>
@@ -491,7 +573,7 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
         <button type="button" class="pt-btn" id="ptBig" aria-label="크기 크게"><span class="pt-ico" aria-hidden="true">➕</span><small>크게</small></button>
         <button type="button" class="pt-btn" id="ptFront" aria-label="앞으로"><span class="pt-ico" aria-hidden="true">⬆️</span><small>앞으로</small></button>
         <button type="button" class="pt-btn" id="ptBack" aria-label="뒤로"><span class="pt-ico" aria-hidden="true">⬇️</span><small>뒤로</small></button>
-        <button type="button" class="pt-btn danger" id="ptRemove" aria-label="정리하기 치우기"><span class="pt-ico" aria-hidden="true">📦</span><small>치우기</small></button>
+        <button type="button" class="pt-btn danger" id="ptRemove" aria-label="보관함으로 치우기"><span class="pt-ico" aria-hidden="true">📦</span><small>보관함</small></button>
       </div>
     </div>
     <div class="room-foot">
@@ -499,6 +581,11 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
       <button class="av-toggle walk" id="avatarWalkBtn" type="button" aria-pressed="true" aria-label="아바타 걷기 멈추기">🚶 걷기 ON</button>
       <button class="av-toggle" id="avatarVisBtn" type="button" aria-pressed="true" aria-label="내 캐릭터 숨기기">🙈 숨기기</button>
       <a class="room-link" id="rankLink" href="../ranking/index.html" aria-label="랭킹 보드로 가기">🏆 랭킹</a>
+    </div>
+    <!-- v17: 📦 보관함 · 🧹 방 비우기 -->
+    <div class="room-actions" role="group" aria-label="방 정리와 보관함">
+      <button type="button" class="room-act storage" id="storageBtn" aria-haspopup="dialog" aria-label="보관함 열기"><span class="ra-ico" aria-hidden="true">📦</span>보관함 <span class="ra-cnt" id="storageCount">0</span></button>
+      <button type="button" class="room-act clear" id="clearRoomBtn" aria-label="방 비우기"><span class="ra-ico" aria-hidden="true">🧹</span>방 비우기</button>
     </div>
   </section>
 
@@ -559,6 +646,37 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
   <div class="pv-actions">
     <button class="pv-btn revert" id="pvRevert" type="button">↩️ 원래대로</button>
     <button class="pv-btn buy" id="pvBuy" type="button">🪙 구매하기</button>
+  </div>
+</div>
+
+<!-- v17: 📦 보관함 (보유 아이템 모아 보기 · 꺼내 배치 · 보관) -->
+<div class="modal storage-modal" id="storageModal" hidden role="dialog" aria-modal="true" aria-labelledby="storageTitle">
+  <div class="modal-backdrop" id="storageBackdrop"></div>
+  <div class="dialog storage-dlg">
+    <div class="st-head">
+      <h2 id="storageTitle"><span aria-hidden="true">📦</span> 보관함</h2>
+      <button type="button" class="st-close" id="storageClose" aria-label="보관함 닫기">✕</button>
+    </div>
+    <p class="st-note">아이템을 치워도 사라지지 않고 보관함에 안전하게 남아 있어요! 언제든 다시 꺼낼 수 있어요.</p>
+    <div class="st-filters" id="storageFilters" role="tablist" aria-label="보관함 종류"></div>
+    <div class="st-grid" id="storageGrid" role="tabpanel"></div>
+    <div class="st-foot">
+      <span class="st-count" id="storageSummary"></span>
+      <button type="button" class="st-reset" id="storageDefaults">↩️ 기본 배치</button>
+    </div>
+  </div>
+</div>
+
+<!-- v17: 확인 모달 (🧹 방 비우기 · ↩️ 기본 배치) -->
+<div class="modal confirm-modal" id="confirmModal" hidden role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+  <div class="modal-backdrop" id="confirmBackdrop"></div>
+  <div class="dialog confirm-dlg">
+    <h2 id="confirmTitle">확인</h2>
+    <p class="sub" id="confirmText"></p>
+    <div class="buy-actions">
+      <button type="button" class="btn ghost" id="confirmCancel">취소</button>
+      <button type="button" class="btn buy" id="confirmOk">확인</button>
+    </div>
   </div>
 </div>
 
@@ -1092,6 +1210,8 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
   }
 
   var DEFAULT_EQUIPPED = { wall: 'wall_cream', floor: 'floor_wood' };
+  /* v17: 저장값이 아예 없을 때(첫 방문)만 쓰는 기본 배치 — 사용자가 방을 비워 [] 로 저장하면 새로고침해도 빈 방 유지 */
+  var DEFAULT_PLACED_IDS = ['light_base', 'desk_basic'];
   var SINGLE_CATS = ['wall', 'floor'];
   var MULTI_CATS = ['desk', 'light', 'prop', 'pet'];
   var MAX_PER_ITEM = 6;
@@ -1248,7 +1368,12 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
     });
     state.equipped = out;
 
-    var pl = readJSON(k.placed);
+    /* v17: 저장값이 아예 없을 때(null/undefined)만 기본 배치로 시작한다.
+       사용자가 방을 비워 [] 로 저장한 상태(빈 문자열·깨진 값 포함)는 빈 방 그대로 유지 — 새로고침해도 기본값이 되살아나지 않음 */
+    var plRaw = null, hasPlKey = false;
+    try { plRaw = window.localStorage.getItem(k.placed); hasPlKey = (plRaw !== null); } catch (e) {}
+    var pl = hasPlKey ? readJSON(k.placed) : null;
+    if (hasPlKey && pl !== null && typeof pl !== 'object') pl = [];
     if (Array.isArray(pl)) {
       var arr = [];
       pl.forEach(function (raw) {
@@ -1258,8 +1383,11 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
       sortAnyPlaced(arr);
       state.placed = arr;
       if (arr.length !== pl.length) needSave = true;
+    } else if (hasPlKey) {
+      state.placed = [];
+      needSave = true;
     } else {
-      /* 새 자유 배치 저장값이 없으면 옛 단일 장착을 그대로 살려서 변환한다 */
+      /* 저장값 자체가 없을 때만: 옛 단일 장착을 살려 변환하거나 첫 방 기본 배치로 시작 */
       state.placed = migrateLegacyPlaced(eqRaw);
       needSave = true;
     }
@@ -2615,6 +2743,7 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
     syncAvatarVisBtn();
     renderPreviewBar();
     renderToolbar();
+    syncStorage();
   }
 
   /* =========================================================
@@ -3317,7 +3446,248 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
     saveState();
     renderAll();
     sfx('unequip');
-    toast('📦 ‘' + (it.name || '') + '’을(를) 방에서 치웠어요 — 상점에서 다시 배치할 수 있어요');
+    toast('📦 ‘' + (it.name || '') + '’을(를) 보관함으로 옮겼어요 — 언제든 다시 꺼낼 수 있어요');
+  }
+
+  /* =========================================================
+     7-D. v17 📦 보관함 · 🧹 방 비우기 · ↩️ 기본 배치
+     · 치우기 = 방에서 빼서 보관함으로 (owned · spent 는 절대 건드리지 않음)
+     · 보관함에서 꺼내기 = 이미 보유한 아이템이라 코인 차감 없음
+     ========================================================= */
+  var ST_CATS = [
+    { key: 'all',       label: '전체',      ico: '📦' },
+    { key: 'desk',      label: '책상·가구', ico: '🪑' },
+    { key: 'light',     label: '조명·창문', ico: '💡' },
+    { key: 'proppet',   label: '소품·펫',   ico: '🪴' },
+    { key: 'wallfloor', label: '벽지·바닥', ico: '🎨' }
+  ];
+  var storageCat = 'all';
+  var confirmCb = null;
+
+  /* 보유 중인 방 꾸미기 아이템(무료 기본 + 코인 구매) — '없음'(pet_none)은 제외 */
+  function roomStorageItems() {
+    return ITEMS.filter(function (it) { return it.id !== 'pet_none' && isOwned(it); });
+  }
+  function storageFilterMatch(it) {
+    if (storageCat === 'all') return true;
+    if (storageCat === 'proppet') return it.cat === 'prop' || it.cat === 'pet';
+    if (storageCat === 'wallfloor') return it.cat === 'wall' || it.cat === 'floor';
+    return it.cat === storageCat;
+  }
+  function storedCountNow() {
+    var n = 0;
+    roomStorageItems().forEach(function (it) {
+      if (isSingleCat(it.cat)) { if (!isEquipped(it)) n++; }
+      else if (placedCount(it.id) === 0) n++;
+    });
+    return n;
+  }
+
+  function renderStorageFilters() {
+    var box = $('storageFilters');
+    if (!box) return;
+    box.innerHTML = '';
+    ST_CATS.forEach(function (c) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'st-filter';
+      b.setAttribute('role', 'tab');
+      b.setAttribute('data-st-cat', c.key);
+      b.setAttribute('aria-selected', c.key === storageCat ? 'true' : 'false');
+      b.innerHTML = '<span aria-hidden="true">' + c.ico + '</span> ' + esc(c.label);
+      b.addEventListener('click', function () { setStorageCat(c.key); });
+      box.appendChild(b);
+    });
+  }
+  function setStorageCat(cat) {
+    if (!ST_CATS.some(function (c) { return c.key === cat; })) return;
+    if (storageCat === cat) return;
+    storageCat = cat;
+    sfx('tap');
+    renderStorage();
+  }
+
+  function storageCardHtml(it) {
+    var multi = isMultiCat(it.cat);
+    var cnt = multi ? placedCount(it.id) : 0;
+    var applied = isSingleCat(it.cat) && isEquipped(it);
+    var st = multi ? (cnt > 0 ? 'placed' : 'stored') : (applied ? 'applied' : 'stored');
+    var badge;
+    if (multi) {
+      badge = cnt > 0 ? '<span class="badge equipped">✓ 배치 ' + cnt + '개</span>' : '<span class="badge stored">보관 중</span>';
+    } else {
+      badge = applied ? '<span class="badge equipped">✓ 적용 중</span>' : '<span class="badge stored">보관 중</span>';
+    }
+    var btns;
+    if (multi) {
+      if (cnt === 0) {
+        btns = '<button type="button" class="st-btn place" data-st-act="place" data-st-id="' + it.id + '" aria-label="' + esc(it.name) + ' 방에 배치하기">➕ 배치하기</button>';
+      } else {
+        var canMore = cnt < MAX_PER_ITEM;
+        btns = '<button type="button" class="st-btn more" data-st-act="place" data-st-id="' + it.id + '"' + (canMore ? '' : ' disabled') + ' aria-label="' + esc(it.name) + ' 하나 더 배치">' + (canMore ? '➕ 하나 더' : '최대 ' + MAX_PER_ITEM + '개') + '</button>' +
+               '<button type="button" class="st-btn put" data-st-act="store" data-st-id="' + it.id + '" aria-label="' + esc(it.name) + ' 하나 보관하기">📦 보관</button>';
+      }
+    } else if (applied) {
+      btns = '<button type="button" class="st-btn place" data-st-act="apply" data-st-id="' + it.id + '" disabled aria-pressed="true">✓ 적용 중</button>';
+    } else {
+      btns = '<button type="button" class="st-btn place" data-st-act="apply" data-st-id="' + it.id + '" aria-label="' + esc(it.name) + ' 적용하기">적용하기</button>';
+    }
+    return '<div class="st-card ' + st + '" data-st-id="' + it.id + '" data-st-cat="' + it.cat + '" data-st-state="' + st + '" data-st-count="' + cnt + '">' +
+      '<span class="st-art">' + previewArt(it) + '</span>' +
+      '<span class="st-nm">' + esc(it.name) + '</span>' +
+      badge +
+      '<span class="st-btns">' + btns + '</span>' +
+      '</div>';
+  }
+
+  function renderStorage() {
+    var modal = $('storageModal');
+    if (!modal || modal.hidden) return;
+    renderStorageFilters();
+    var list = roomStorageItems().filter(storageFilterMatch);
+    var grid = $('storageGrid');
+    grid.innerHTML = list.length ? list.map(storageCardHtml).join('')
+      : '<p class="st-empty">이 종류의 보관 아이템이 아직 없어요.<br>상점에서 아이템을 구매해 보세요!</p>';
+    var stored = storedCountNow();
+    $('storageSummary').textContent = '보관 중 ' + stored + '종 · 방에 ' + state.placed.length + '개 배치';
+    $('storageCount').textContent = String(stored);
+  }
+
+  function syncStorage() {
+    var cntEl = $('storageCount');
+    if (cntEl) cntEl.textContent = String(storedCountNow());
+    var sm = $('storageModal');
+    if (sm && !sm.hidden) renderStorage();
+  }
+
+  function onStorageAction(act, id) {
+    var it = ITEM_BY_ID[id];
+    if (!it || !isOwned(it)) return;                 /* 보관함에는 보유 아이템만 — 꺼낼 때 코인 차감 없음 */
+    if (act === 'place') {
+      if (!isMultiCat(it.cat)) return;
+      if (placedCount(id) >= MAX_PER_ITEM) {
+        sfx('no');
+        toast('‘' + it.name + '’은(는) ' + MAX_PER_ITEM + '개까지 배치할 수 있어요!');
+        return;
+      }
+      var p = makePlaced(id);
+      state.placed.push(p);
+      sortPlaced();
+      selected = { uid: p.uid, pv: false };
+      saveState();
+      renderAll();
+      sfx('equip');
+      toast('📦 보관함에서 ‘' + it.name + '’을(를) 꺼내 방에 배치했어요!');
+      return;
+    }
+    if (act === 'store') {
+      var idx = -1;
+      for (var i = state.placed.length - 1; i >= 0; i--) { if (state.placed[i].id === id) { idx = i; break; } }
+      if (idx < 0) return;
+      var removed = state.placed[idx];
+      state.placed.splice(idx, 1);
+      if (selected && selected.uid === removed.uid) selected = null;
+      sortPlaced();
+      saveState();
+      renderAll();
+      sfx('unequip');
+      toast('📦 ‘' + it.name + '’ 하나를 보관함에 넣었어요!');
+      return;
+    }
+    if (act === 'apply') {
+      if (!isSingleCat(it.cat)) return;
+      if (state.equipped[it.cat] === id) return;
+      equipNow(it);
+      saveState();
+      renderAll();
+      sfx('equip');
+      toast('‘' + it.name + '’ 적용!');
+    }
+  }
+
+  function openStorage(cat) {
+    if (cat && ST_CATS.some(function (c) { return c.key === cat; })) storageCat = cat;
+    $('storageModal').hidden = false;
+    document.body.classList.add('modal-open');
+    renderStorage();
+    sfx('tap');
+    try { $('storageClose').focus({ preventScroll: true }); } catch (e) {}
+  }
+  function closeStorage() {
+    $('storageModal').hidden = true;
+    if ($('confirmModal').hidden) document.body.classList.remove('modal-open');
+    sfx('tap');
+  }
+
+  function openConfirm(opts) {
+    $('confirmTitle').textContent = opts.title || '확인';
+    $('confirmText').textContent = opts.text || '';
+    $('confirmOk').textContent = opts.okText || '확인';
+    $('confirmCancel').textContent = opts.cancelText || '취소';
+    confirmCb = opts.onOk || null;
+    $('confirmModal').hidden = false;
+    sfx('tap');
+  }
+  function closeConfirm() {
+    $('confirmModal').hidden = true;
+    confirmCb = null;
+    if ($('storageModal').hidden) document.body.classList.remove('modal-open');
+  }
+
+  /* 🧹 방 비우기 — 기본값 포함 방에 있는 모든 배치를 보관함으로 (owned·spent 는 그대로) */
+  function askClearRoom() {
+    var n = state.placed.length;
+    if (!n && !preview.placed.length) {
+      sfx('tap');
+      toast('방이 이미 깨끗해요! ✨');
+      return;
+    }
+    openConfirm({
+      title: '🧹 방을 모두 비울까요?',
+      text: '방에 배치된 아이템 ' + n + '개를 모두 보관함으로 옮겨요. 보유 아이템과 코인은 그대로 남아 있어요!',
+      okText: '🧹 비우기', cancelText: '취소',
+      onOk: function () { clearRoomNow(); }
+    });
+  }
+  function clearRoomNow() {
+    var n = state.placed.length;
+    state.placed = [];
+    preview.placed = [];
+    selected = null;
+    saveState();
+    renderAll();
+    sfx('unequip');
+    toast('🧹 방을 비웠어요 — 아이템 ' + n + '개는 보관함에 안전하게 있어요!');
+  }
+
+  /* ↩️ 기본 배치 — 기본 창문·책상을 다시 놓기 (이미 있는 아이템·구매 아이템은 그대로 보존) */
+  function askRestoreDefaults() {
+    var missing = DEFAULT_PLACED_IDS.filter(function (id) { return placedCount(id) === 0; });
+    if (!missing.length) {
+      sfx('tap');
+      toast('이미 기본 창문과 책상이 배치되어 있어요!');
+      return;
+    }
+    openConfirm({
+      title: '↩️ 기본 배치로 되돌릴까요?',
+      text: '기본 창문과 기본 나무 책상을 다시 방에 놓아요. 지금 배치된 다른 아이템은 그대로 남아 있어요.',
+      okText: '↩️ 기본 배치', cancelText: '취소',
+      onOk: function () { restoreDefaultsNow(); }
+    });
+  }
+  function restoreDefaultsNow() {
+    var added = [];
+    DEFAULT_PLACED_IDS.forEach(function (id) {
+      if (placedCount(id) > 0) return;
+      var p = makePlaced(id);           /* 빈 자리면 home 좌표 그대로 */
+      state.placed.push(p);
+      added.push((ITEM_BY_ID[id] || {}).name || id);
+    });
+    sortPlaced();
+    saveState();
+    renderAll();
+    sfx('equip');
+    toast(added.length ? ('↩️ 기본 배치: ' + added.join(' · ') + ' 다시 놓았어요!') : '이미 기본 배치가 있어요!');
   }
 
   function syncEditBtn() {
@@ -3431,6 +3801,30 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
   $('ptFront').addEventListener('click', function () { ptMoveZ(1); });
   $('ptBack').addEventListener('click', function () { ptMoveZ(-1); });
   $('ptRemove').addEventListener('click', function () { ptRemove(); });
+
+  /* v17: 📦 보관함 · 🧹 방 비우기 · 확인 모달 이벤트 */
+  $('storageBtn').addEventListener('click', function () { openStorage(); });
+  $('clearRoomBtn').addEventListener('click', function () { askClearRoom(); });
+  $('storageClose').addEventListener('click', function () { closeStorage(); });
+  $('storageBackdrop').addEventListener('click', function () { closeStorage(); });
+  $('storageDefaults').addEventListener('click', function () { askRestoreDefaults(); });
+  $('storageGrid').addEventListener('click', function (e) {
+    var btn = (e.target && e.target.closest) ? e.target.closest('[data-st-act]') : null;
+    if (!btn || btn.disabled) return;
+    onStorageAction(btn.getAttribute('data-st-act'), btn.getAttribute('data-st-id'));
+  });
+  $('confirmCancel').addEventListener('click', function () { sfx('tap'); closeConfirm(); });
+  $('confirmBackdrop').addEventListener('click', function () { sfx('tap'); closeConfirm(); });
+  $('confirmOk').addEventListener('click', function () {
+    var cb = confirmCb;
+    closeConfirm();
+    if (cb) cb();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (!$('confirmModal').hidden) closeConfirm();
+    else if (!$('storageModal').hidden) closeStorage();
+  });
   $('editModeBtn').addEventListener('click', function () {
     setEditMode(!editMode);
     sfx(editMode ? 'equip' : 'tap');
@@ -3534,6 +3928,7 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
     get previewPlaced() { return preview.placed; },
     get selected() { return selected; },
     get editMode() { return editMode; },
+    get storageCat() { return storageCat; },
     get bubble() { return { visible: !$('avBubble').hidden, text: bubble.text, until: bubble.until }; },
     coins: readCoins,
     items: ITEMS,
@@ -3549,6 +3944,17 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
     ptFlip: ptFlipToggle,
     ptMoveZ: ptMoveZ,
     ptRemove: ptRemove,
+    openStorage: openStorage,
+    closeStorage: closeStorage,
+    setStorageCat: setStorageCat,
+    storageCategories: ST_CATS,
+    storageItems: roomStorageItems,
+    storedCountNow: storedCountNow,
+    askClearRoom: askClearRoom,
+    clearRoomNow: clearRoomNow,
+    askRestoreDefaults: askRestoreDefaults,
+    restoreDefaultsNow: restoreDefaultsNow,
+    defaultPlacedIds: DEFAULT_PLACED_IDS,
     avatarParts: AVATAR_PARTS,
     avatarCats: AVATAR_CATS,
     genders: AV_GENDERS,
