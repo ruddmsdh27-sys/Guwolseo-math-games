@@ -407,6 +407,7 @@ a{ color:inherit; }
 .pv-btn:active{ transform:translateY(2px); box-shadow:none; }
 body.has-preview #app{ padding-bottom: 160px; }
 body.has-preview #toast{ bottom: calc(env(safe-area-inset-bottom, 0px) + 134px); }
+body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 132px); transition: bottom .2s ease; }
 </style>
 </head>
 <body>
@@ -2595,6 +2596,12 @@ body.has-preview #toast{ bottom: calc(env(safe-area-inset-bottom, 0px) + 134px);
     b.hidden = false;
     b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
     positionBubble();
+    setTimeout(positionBubble, 60);                       /* 글꼴/줄바꿈이 자리 잡은 뒤 한 번 더 정렬 */
+    try {
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(function () { if (!$('avBubble').hidden) positionBubble(); });
+      }
+    } catch (er) {}
     var dur = 2800 + Math.floor(Math.random() * 700);   /* 2.8~3.5초 */
     bubble.until = Date.now() + dur;
     clearTimeout(bubble.timer);
