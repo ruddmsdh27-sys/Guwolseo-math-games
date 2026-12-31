@@ -218,6 +218,7 @@ a{ color:inherit; }
 .item-card .art{ background:#FBF6EC; border-radius:13px; padding:4px 4px 2px; margin-bottom:6px; }
 .item-card.equipped .art{ background:#FFFFFF; }
 .item-card .art svg{ display:block; width:100%; height:auto; }
+.item-card .art img.furn-thumb{ display:block; width:100%; height:auto; aspect-ratio:120 / 84; object-fit:contain; }
 .item-card .nm{ font-size:13px; font-weight:800; line-height:1.25; color:var(--ink); word-break:keep-all; }
 .item-card .badge{
   display:inline-flex; align-self:center; align-items:center; gap:3px;
@@ -1100,28 +1101,39 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
      · bb   = 작품 원본 좌표계에서의 경계 상자 [x, y, w, h]
      · base = 기본 크기 배율 (작품 원본 좌표 → 방 360×440 좌표)
      · home = 처음 꺼낼 때 놓이는 중심 좌표 */
+  /* v16: 가구·조명·창문·소품·펫 20종을 동화풍 WebP 일러스트(furniture/<id>.webp)로 교체.
+     · bb 는 각 이미지의 실제 알파 경계 비율(content w:h)과 같은 [x, y, w, h] — 늘리거나 줄여도 찌그러짐 없음
+     · base 는 1 고정, home 은 처음 꺼낼 때의 중심 좌표 */
   var PLACE = {
-    desk_basic:    { bb: [96, 246, 172, 170],  base: 1,    home: [182, 331] },
-    desk_mint:     { bb: [96, 246, 172, 170],  base: 1,    home: [182, 331] },
-    bed_cloud:     { bb: [170, 220, 196, 208], base: 1,    home: [268, 322] },
-    shelf_books:   { bb: [14, 118, 96, 302],   base: 1,    home: [62, 269] },
-    gaming_set:    { bb: [96, 174, 180, 244],  base: 1,    home: [186, 296] },
-    light_base:    { bb: [196, 30, 162, 142],  base: 1,    home: [277, 101] },
-    light_lamp:    { bb: [26, 230, 90, 200],   base: 1,    home: [76, 372] },
-    light_garland: { bb: [8, 16, 345, 58],     base: 1,    home: [180, 46] },
-    light_moon:    { bb: [6, 34, 112, 112],    base: 1,    home: [92, 112] },
-    light_tree:    { bb: [0, 224, 114, 198],   base: 1,    home: [96, 352] },
-    prop_plant:    { bb: [0, 0, 100, 100],     base: 0.56, home: [58, 388] },
-    prop_globe:    { bb: [0, 0, 100, 100],     base: 0.64, home: [300, 392] },
-    prop_shelf:    { bb: [0, 0, 100, 100],     base: 0.95, home: [158, 106] },
-    prop_tank:     { bb: [0, 0, 100, 100],     base: 0.84, home: [304, 390] },
-    prop_monstera: { bb: [0, 0, 100, 100],     base: 0.86, home: [318, 384] },
-    pet_cat:       { bb: [0, 0, 100, 100],     base: 0.84, home: [180, 392] },
-    pet_dog:       { bb: [0, 0, 100, 100],     base: 0.84, home: [180, 392] },
-    pet_capybara:  { bb: [0, 0, 100, 100],     base: 0.84, home: [180, 392] },
-    pet_quokka:    { bb: [0, 0, 100, 100],     base: 0.84, home: [180, 392] },
-    pet_unicorn:   { bb: [0, 0, 100, 100],     base: 0.84, home: [180, 392] }
+    desk_basic:    { bb: [94.0, 246.9, 176.0, 168.1],  base: 1, home: [182, 331] },
+    desk_mint:     { bb: [89.0, 263.9, 186.0, 134.2],  base: 1, home: [182, 331] },
+    bed_cloud:     { bb: [170.0, 215.4, 184.0, 213.2], base: 1, home: [262, 322] },
+    shelf_books:   { bb: [11.8, 125.0, 140.3, 290.0],  base: 1, home: [82, 270] },
+    gaming_set:    { bb: [86.0, 209.7, 200.0, 172.7],  base: 1, home: [186, 296] },
+    light_base:    { bb: [212.1, 21.0, 129.9, 160.0],  base: 1, home: [277, 101] },
+    light_lamp:    { bb: [14.5, 228.0, 114.9, 204.0],  base: 1, home: [72, 330] },
+    light_garland: { bb: [30.0, 8.6, 300.0, 86.7],     base: 1, home: [180, 52] },
+    light_moon:    { bb: [40.0, 50.8, 104.0, 122.5],   base: 1, home: [92, 112] },
+    light_tree:    { bb: [35.9, 238.0, 120.2, 196.0],  base: 1, home: [96, 336] },
+    prop_plant:    { bb: [29.0, 353.9, 58.0, 68.3],    base: 1, home: [58, 388] },
+    prop_globe:    { bb: [269.0, 348.5, 62.0, 83.0],   base: 1, home: [300, 390] },
+    prop_shelf:    { bb: [106.0, 70.5, 104.0, 70.9],   base: 1, home: [158, 106] },
+    prop_tank:     { bb: [260.0, 341.1, 88.0, 89.8],   base: 1, home: [304, 386] },
+    prop_monstera: { bb: [274.9, 330.0, 82.3, 104.0],  base: 1, home: [316, 382] },
+    pet_cat:       { bb: [141.5, 336.0, 77.0, 96.0],   base: 1, home: [180, 384] },
+    pet_dog:       { bb: [138.8, 336.0, 82.3, 96.0],   base: 1, home: [180, 384] },
+    pet_capybara:  { bb: [150.2, 336.0, 59.5, 96.0],   base: 1, home: [180, 384] },
+    pet_quokka:    { bb: [148.7, 336.0, 62.6, 96.0],   base: 1, home: [180, 384] },
+    pet_unicorn:   { bb: [145.4, 336.0, 69.1, 96.0],   base: 1, home: [180, 384] }
   };
+  var FURN_BASE = 'furniture/';
+  function isFurnArt(id) { return !!PLACE[id]; }
+  function furnArt(id) {
+    var m = PLACE[id];
+    if (!m) return '';
+    var b = m.bb;
+    return '<image class="furn-img" href="' + FURN_BASE + id + '.webp" x="' + b[0] + '" y="' + b[1] + '" width="' + b[2] + '" height="' + b[3] + '" preserveAspectRatio="xMidYMid meet" pointer-events="none"></image>';
+  }
 
   var state = { owned: [], equipped: {}, placed: [], spent: 0, tab: 'wall' };
   var selected = null;     /* 편집 중인 배치 아이템 { uid, pv } */
@@ -1870,6 +1882,9 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
   };
 
   function previewArt(item) {
+    if (isFurnArt(item.id)) {
+      return '<img class="furn-thumb" src="' + FURN_BASE + item.id + '.webp" alt="" loading="lazy" decoding="async" draggable="false">';
+    }
     if (OBJ[item.id]) {
       var s = 0.72;
       return '<svg viewBox="0 0 120 84" aria-hidden="true" focusable="false">' +
@@ -2202,16 +2217,8 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
     return 'translate(' + (+p.x).toFixed(1) + ' ' + (+p.y).toFixed(1) + ') scale(' + sx.toFixed(3) + ' ' + k.toFixed(3) + ') translate(' + (-cx).toFixed(1) + ' ' + (-cy).toFixed(1) + ')';
   }
   function placedArt(id, night) {
-    if (id === 'desk_basic') return fDesk('wood');
-    if (id === 'desk_mint') return fDesk('mint');
-    if (id === 'bed_cloud') return fBedCloud();
-    if (id === 'shelf_books') return fBookshelf();
-    if (id === 'gaming_set') return fGaming();
-    if (id === 'light_base') return windowLayer(night);
-    if (id === 'light_lamp') return lampLayer(false);
-    if (id === 'light_garland') return garlandLayer();
-    if (id === 'light_moon') return moonLampLayer();
-    if (id === 'light_tree') return treeLayer();
+    /* v16: 20종 모두 동화풍 WebP 일러스트 */
+    if (isFurnArt(id)) return furnArt(id);
     return OBJ[id] || '';
   }
   function placedDrawList() {
