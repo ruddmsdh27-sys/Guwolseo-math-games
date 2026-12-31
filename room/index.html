@@ -782,7 +782,7 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
 
   /* 방 안 산책 · 말풍선 상태 */
   var AV_WALK_MIN = 62, AV_WALK_MAX = 296, AV_FEET_Y = 438, AV_SCALE = 1.62, AV_FEET_LOCAL = 95.18;
-  var avPos = { x: 232, dir: 1, target: null, moving: false, idleUntil: 0 };
+  var avPos = { x: 232, dir: 1, target: null, moving: false, idleUntil: 0, peekUntil: 0 };
   var walkOn = true;
 
   function avLayerGender(part, gender) {
@@ -2651,6 +2651,7 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
     avPos.target = Math.max(AV_WALK_MIN, Math.min(AV_WALK_MAX, tx));
     avPos.moving = true;
     avPos.idleUntil = 0;
+    avPos.peekUntil = 0;
     setAvWalking(true);
   }
   function pickWalkTarget() {
@@ -2695,10 +2696,29 @@ body.has-preview #gs-bgm-btn{ bottom: calc(env(safe-area-inset-bottom, 0px) + 13
       }
       return;
     }
-    if (now >= (avPos.idleUntil || 0)) pickWalkTarget();
+    /* 쉬는 동안 가끔 고개를 돌려 두리번 */
+    if (avPos.peekUntil) {
+      if (now >= avPos.peekUntil) {
+        avPos.peekUntil = 0;
+        avPos.dir = -avPos.dir;
+        applyAvDir();
+      }
+      return;
+    }
+    if (now >= (avPos.idleUntil || 0)) {
+      if (Math.random() < 0.3) {
+        avPos.dir = -avPos.dir;
+        applyAvDir();
+        avPos.peekUntil = now + 650 + Math.random() * 450;
+        avPos.idleUntil = now + 1900 + Math.random() * 1300;
+      } else {
+        pickWalkTarget();
+      }
+    }
   }
   function setWalkOn(on) {
     walkOn = !!on;
+    if (!walkOn) avPos.peekUntil = 0;
     setLS('room_walk', walkOn ? '1' : '0');
     var b = $('avatarWalkBtn');
     if (b) {
