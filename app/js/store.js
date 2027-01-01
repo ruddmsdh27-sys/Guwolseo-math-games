@@ -658,11 +658,103 @@
     }).then(parseHttpJson);
   }
 
+  /* ---------------------------------------------------- v5: 역할(원장님 owner / 선생님 teacher)
+     · public.admins.role 을 읽어 role 을 정한다.
+     · migration_v5.sql 을 아직 실행하지 않아 role 컬럼이 없거나 조회가 실패해도
+       로그인이 막히지 않도록 단계별 폴백을 둔다:
+         ① select user_id,role,memo 가 실패하면 → select user_id,memo 로 다시 조회
+            (v5 전에는 admins 행이 곧 원장님이었으므로 그 행을 owner 로 본다)
+         ② 둘 다 실패하면 → 이 기기에 저장해 둔 최근 확인 결과(같은 user_id)
+         ③ 그것도 없으면 → 원장님 이메일 SHA-256(설정값, 이메일 원문은 저장하지 않음)과 비교 */
+  var OWNER_EMAIL_SHA256 = String(CFG.OWNER_EMAIL_SHA256 || '65f4f65259828fc43d534474ccd4120df4c605763cf1529646ae1c02246fa73c').trim().toLowerCase();
+  var PROFILE_KEY = 'gw_admin_profile_v1';
+  var adminProfile = { role: '', memo: '' }; /* 이번에 로그인한 교사 역할 (데모 가드용) */
+
+  function saveAdminProfileCache(p) {
+    try { window.localStorage.setItem(PROFILE_KEY, JSON.stringify(p)); } catch (e) {}
+  }
+  function readAdminProfileCache(userId) {
+    try {
+      var p = JSON.parse(window.localStorage.getItem(PROFILE_KEY) || 'null');
+      if (p && p.userId === userId && (p.role === 'owner' || p.role === 'teacher')) return p;
+    } catch (e) {}
+    return null;
+  }
+  function sha256Hex(text) {
+    try {
+      if (!(window.crypto && window.crypto.subtle && window.TextEncoder)) return Promise.resolve('');
+      return window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)).then(function (buf) {
+        return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+      }).catch(function () { return ''; });
+    } catch (e) { return Promise.resolve(''); }
+  }
+  /* 역할 판단: role 값이 유효하면 그대로, 아니면(migration_v5 전·이상값)
+     · memo 에 '원장' → owner
+     · 원장님 이메일 해시와 일치 → owner
+     · 그 밖에는 안전하게 teacher */
+  function roleFromAdminRow(row, email) {
+    if (!row) return Promise.resolve('teacher');
+    if (row.role === 'owner' || row.role === 'teacher') return Promise.resolve(row.role);
+    if (/원장/.test(String(row.memo || ''))) return Promise.resolve('owner');
+    return sha256Hex(String(email || '').trim().toLowerCase()).then(function (h) {
+      return (h && h === OWNER_EMAIL_SHA256) ? 'owner' : 'teacher';
+    });
+  }
+
+  function fetchAdminProfile(userId, email) {
+    /* select=* 로 조회하면 migration_v5 전(role 컬럼 없음)에도 에러 없이 행을 받는다. */
+    return rest('GET', '/rest/v1/admins?select=*&user_id=eq.' + encodeURIComponent(userId))
+      .then(function (rows) {
+        var row = (Array.isArray(rows) && rows[0]) || null;
+        return roleFromAdminRow(row, email).then(function (role) {
+          var hasRole = !!(row && typeof row.role === 'string' && (row.role === 'owner' || row.role === 'teacher'));
+          var prof = { isAdmin: !!row, role: role, memo: row ? String(row.memo || '') : '', schemaReady: !row || hasRole };
+          if (row) {
+            adminProfile = { role: prof.role, memo: prof.memo };
+            saveAdminProfileCache({ userId: userId, role: prof.role, memo: prof.memo, ts: Date.now() });
+          }
+          return prof;
+        });
+      })
+      .catch(function (err) {
+        if (err && (err.status === 401 || err.code === 'session_expired' || err.code === 'no_session')) throw err;
+        /* role 컬럼이 아직 없거나(migration_v5 전) 조회 실패 → 예전 컬럼만으로 한 번 더 */
+        return rest('GET', '/rest/v1/admins?select=user_id,memo&user_id=eq.' + encodeURIComponent(userId))
+          .then(function (rows) {
+            var row = (Array.isArray(rows) && rows[0]) || null;
+            return roleFromAdminRow(row, email).then(function (role) {
+              var prof = { isAdmin: !!row, role: role, memo: row ? String(row.memo || '') : '', schemaReady: false };
+              if (row) {
+                adminProfile = { role: prof.role, memo: prof.memo };
+                saveAdminProfileCache({ userId: userId, role: prof.role, memo: prof.memo, ts: Date.now() });
+              }
+              return prof;
+            });
+          })
+          .catch(function (err2) {
+            if (err2 && (err2.status === 401 || err2.code === 'session_expired' || err2.code === 'no_session')) throw err2;
+            var cached = readAdminProfileCache(userId);
+            if (cached) {
+              adminProfile = { role: cached.role, memo: cached.memo || '' };
+              return { isAdmin: true, role: cached.role, memo: cached.memo || '', schemaReady: false, fallback: 'cache' };
+            }
+            return sha256Hex(String(email || '').trim().toLowerCase()).then(function (h) {
+              if (h && h === OWNER_EMAIL_SHA256) {
+                adminProfile = { role: 'owner', memo: '원장님' };
+                return { isAdmin: true, role: 'owner', memo: '원장님', schemaReady: false, fallback: 'owner-email' };
+              }
+              return { isAdmin: null, role: 'teacher', memo: '', schemaReady: false, fallback: 'unknown' };
+            });
+          });
+      });
+  }
+
   /* ---------------------------------------------------- 데모: 교사 인증 */
   function demoTeacherSession() {
     var on = false;
     try { on = window.sessionStorage.getItem(DEMO_TEACHER_KEY) === '1'; } catch (e) {}
-    return { signedIn: on, email: on ? '체험 선생님' : '', isAdmin: on, demo: true };
+    if (on) adminProfile = { role: 'owner', memo: '체험' };
+    return { signedIn: on, email: on ? '체험 선생님' : '', isAdmin: on, demo: true, role: 'owner', memo: on ? '체험' : '', schemaReady: true };
   }
 
   /* ---------------------------------------------------- Store 공개 API */
@@ -688,9 +780,13 @@
       if (!IS_CLOUD) return Promise.resolve(demoTeacherSession());
       var s = cloudSession || loadCloudSession();
       if (!s || !s.access_token) return Promise.resolve({ signedIn: false, isAdmin: false });
-      return rest('GET', '/rest/v1/admins?select=user_id&user_id=eq.' + encodeURIComponent(s.user.id))
-        .then(function (rows) {
-          return { signedIn: true, isAdmin: Array.isArray(rows) && rows.length > 0, email: s.user.email, userId: s.user.id };
+      return fetchAdminProfile(s.user.id, s.user.email)
+        .then(function (p) {
+          if (p.isAdmin === null) {
+            /* 계정 정보를 확인하지 못함 — 안전하게 일반 authenticated 취급 (원장님 이메일 해시도 불일치) */
+            return { signedIn: true, isAdmin: false, unknown: true, email: s.user.email, userId: s.user.id, role: 'teacher', memo: '', schemaReady: p.schemaReady };
+          }
+          return { signedIn: true, isAdmin: p.isAdmin, email: s.user.email, userId: s.user.id, role: p.role, memo: p.memo, schemaReady: p.schemaReady, fallback: p.fallback || '' };
         })
         .catch(function (err) {
           if (err && (err.code === 'session_expired' || err.code === 'no_session' || err.status === 401)) {
@@ -704,12 +800,14 @@
     teacherSignIn: function (email, password) {
       if (!IS_CLOUD) {
         try { window.sessionStorage.setItem(DEMO_TEACHER_KEY, '1'); } catch (e) {}
-        return Promise.resolve({ signedIn: true, isAdmin: true, email: '체험 선생님', demo: true });
+        adminProfile = { role: 'owner', memo: '체험' };
+        return Promise.resolve({ signedIn: true, isAdmin: true, email: '체험 선생님', demo: true, role: 'owner', memo: '체험', schemaReady: true });
       }
+      var loginEmail = String(email || '').trim();
       return fetch(SUPABASE_URL + '/auth/v1/token?grant_type=password', {
         method: 'POST',
         headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: String(email || '').trim(), password: String(password || '') })
+        body: JSON.stringify({ email: loginEmail, password: String(password || '') })
       }).then(function (res) {
         return res.text().then(function (t) {
           var data = null; try { data = t ? JSON.parse(t) : null; } catch (e) {}
@@ -722,19 +820,19 @@
             throw authError(msg, 'invalid_login');
           }
           saveCloudSession(parseAuthPayload(data));
-          return rest('GET', '/rest/v1/admins?select=user_id&user_id=eq.' + encodeURIComponent(data.user.id));
+          if (!cloudSession.user.email) cloudSession.user.email = loginEmail;
+          return fetchAdminProfile(cloudSession.user.id, cloudSession.user.email);
         });
-      }).then(function (rows) {
-        var isAdmin = Array.isArray(rows) && rows.length > 0;
-        if (!isAdmin) {
-          return { signedIn: true, isAdmin: false, email: cloudSession.user.email };
-        }
-        return { signedIn: true, isAdmin: true, email: cloudSession.user.email, userId: cloudSession.user.id };
+      }).then(function (p) {
+        var out = { signedIn: true, email: cloudSession.user.email, userId: cloudSession.user.id, role: p.role, memo: p.memo, schemaReady: p.schemaReady, fallback: p.fallback || '' };
+        if (p.isAdmin === null) { out.isAdmin = false; out.unknown = true; } else { out.isAdmin = p.isAdmin; }
+        return out;
       });
     },
 
     teacherSignOut: function () {
       var s = cloudSession || loadCloudSession();
+      adminProfile = { role: '', memo: '' };
       if (!IS_CLOUD) {
         try { window.sessionStorage.removeItem(DEMO_TEACHER_KEY); } catch (e) {}
         return Promise.resolve();
@@ -871,6 +969,7 @@
 
     deleteStudent: function (id) {
       if (!IS_CLOUD) {
+        if (adminProfile.role && adminProfile.role !== 'owner') return Promise.reject(new Error('원장님 전용 메뉴예요.'));
         var db = demoRead();
         db.students = db.students.filter(function (s) { return s.id !== id; });
         db.attendance = db.attendance.filter(function (a) { return a.studentId !== id; });
@@ -1313,6 +1412,71 @@
     },
 
     v4Status: function () { return { events: v4Cloud.events }; },
+
+    /* ---------- v5: 역할 · 선생님 관리 · 게임 관리 ---------- */
+    getAdminRole: function () { return adminProfile.role || 'teacher'; },
+
+    /* 등록된 admins 목록 (원장님 계정만 전체 조회 — RLS: 본인 행 또는 is_owner()) */
+    listAdmins: function () {
+      if (!IS_CLOUD) {
+        return Promise.resolve({ ok: true, schemaReady: true, items: [{ userId: 'demo-owner', role: 'owner', memo: '원장님 (체험)', createdAt: '' }] });
+      }
+      return rest('GET', '/rest/v1/admins?select=*&order=created_at.asc')
+        .then(function (rows) {
+          var list = rows || [];
+          var hasRole = list.some(function (r) { return r && (r.role === 'owner' || r.role === 'teacher'); });
+          return {
+            ok: true, schemaReady: hasRole,
+            items: list.map(function (r) {
+              var role = (r.role === 'owner' || r.role === 'teacher') ? r.role : (/원장/.test(String(r.memo || '')) ? 'owner' : 'teacher');
+              return { userId: r.user_id, role: role, memo: r.memo || '', createdAt: r.created_at || '' };
+            })
+          };
+        })
+        .catch(function (err) {
+          if (err && (err.status === 401 || err.code === 'session_expired' || err.code === 'no_session')) throw err;
+          return { ok: false, schemaReady: false, items: [], error: (err && err.message) || '목록을 불러오지 못했어요.' };
+        });
+    },
+
+    /* 전체 학생의 게임 기록 (원장님·선생님 공용 — RLS: is_admin()) */
+    listGameProgress: function () {
+      if (!IS_CLOUD) {
+        return Promise.resolve(demoRead().game_progress.map(function (r) { return clone(r); }));
+      }
+      return rest('GET', '/rest/v1/game_progress?select=*').then(function (rows) {
+        return (rows || []).map(mapGameRow);
+      });
+    },
+
+    /* 학생·게임별 코인 수정 (없는 행이면 새로 만들고, 나머지 기록은 그대로) */
+    saveGameCoins: function (studentId, game, coins) {
+      coins = clampInt(coins, 0, 10000000, 0);
+      if (!studentId) return Promise.reject(new Error('학생을 먼저 골라 주세요.'));
+      if (['gugudan', 'racing', 'addsub'].indexOf(game) < 0) return Promise.reject(new Error('알 수 없는 게임이에요.'));
+      if (!IS_CLOUD) {
+        var db = demoRead();
+        var found = null;
+        db.game_progress.forEach(function (g) { if (g.studentId === studentId && g.game === game) found = g; });
+        if (found) {
+          found.coins = coins;
+          found.updated_at = nowIso();
+        } else {
+          var row = mergeGameRow(null, game, { coins: coins });
+          row.studentId = studentId;
+          db.game_progress.push(row);
+          found = row;
+        }
+        demoWrite(db);
+        return Promise.resolve(clone(found));
+      }
+      var now = nowIso();
+      return rest('POST', '/rest/v1/game_progress?on_conflict=student_id,game', {
+        student_id: studentId, game: game, coins: coins, updated_at: now
+      }, 'resolution=merge-duplicates,return=representation').then(function (rows) {
+        return rows && rows[0] ? mapGameRow(rows[0]) : { studentId: studentId, game: game, coins: coins, updated_at: now };
+      });
+    },
 
     /* 데모 모드 전용 도우미 */
     demoReset: demoReset,

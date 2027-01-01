@@ -21,5 +21,10 @@ window.GUWOLSEO_CONFIG = {
 
   /* 운영용: 원장님 로그인 화면이 기본 (데모 체험 버튼 숨김).
      참고: 현재 앱 코드는 위 SUPABASE_URL · SUPABASE_ANON_KEY 가 있으면 자동으로 클라우드 모드로 열립니다. */
-  DEMO_ENABLED: false
+  DEMO_ENABLED: false,
+
+  /* v5 — 원장님(owner) 계정을 알아보는 폴백 지문 (이메일 원문이 아니라 SHA-256 해시).
+     migration_v5.sql 실행 전(admins.role 컬럼 없음)이거나 계정 조회가 실패해도
+     원장님 계정의 로그인이 막히지 않게 하는 마지막 안전장치입니다. */
+  OWNER_EMAIL_SHA256: '65f4f65259828fc43d534474ccd4120df4c605763cf1529646ae1c02246fa73c'
 };

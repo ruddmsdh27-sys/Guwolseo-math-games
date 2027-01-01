@@ -164,6 +164,9 @@
   /* ---------------------------------------------------- 상태 */
   var State = {
     tab: 'teacher',
+    /* v5 — 지금 로그인한 교사 역할: 'owner'(원장님) | 'teacher'(선생님) */
+    role: 'teacher',
+    roleMemo: '',
     teacher: {
       phase: 'checking', /* checking | gate | workspace */
       session: null,
@@ -194,7 +197,18 @@
       /* v3 — 숙제 완료 (+30🪙) */
       homework: [],
       homeworkSource: '',
-      homeworkLoadedDate: ''
+      homeworkLoadedDate: '',
+      /* v5 — 게임 관리 (원장님·선생님 공용) */
+      gameRows: [],
+      gameStudentId: null,
+      /* v5 — 선생님 관리 (원장님 전용) */
+      staffList: [],
+      staffLoading: false,
+      staffLoaded: false,
+      staffSchemaReady: true,
+      staffError: '',
+      staffEmail: '',
+      staffMemo: ''
     },
     parent: {
       phase: 'login', /* checking | login | dashboard */
@@ -290,9 +304,32 @@
     }
   }
 
+  /* ---------- v5: 역할 ------------------------------------------------ */
+  function isOwner() { return State.role === 'owner'; }
+  function roleName() { return isOwner() ? '원장님' : '선생님'; }
+  function roleBadgeText() { return isOwner() ? '👑 원장님' : '👩‍🏫 선생님'; }
+  function roleMemoSuffix() {
+    var m = String(State.roleMemo || '').trim();
+    if (!m || m === '원장님' || m === '선생님') return '';
+    return ' · ' + m;
+  }
+  function renderRoleChip() {
+    var chip = $('#roleChip');
+    if (!chip) return;
+    var t = State.teacher;
+    if (t.phase !== 'workspace' || !t.session) { chip.hidden = true; chip.innerHTML = ''; return; }
+    var owner = isOwner();
+    chip.hidden = false;
+    chip.className = 'mode-chip role ' + (owner ? 'owner' : 'teacher');
+    chip.innerHTML = '<span class="rc-txt">' + esc(roleBadgeText() + roleMemoSuffix()) + '</span>';
+    chip.title = owner ? '원장님 권한 · 수강료 · 학생 삭제 · 선생님 관리' : '선생님 권한 · 출결 · 성적 · 숙제 · 리포트 · 일정 · 게임 관리';
+    chip.setAttribute('aria-label', (owner ? '원장님' : '선생님') + ' 권한으로 로그인됨');
+  }
+
   function render() {
     renderTabbar();
     renderModeChip();
+    renderRoleChip();
     var main = $('#main');
     if (State.tab === 'teacher') { main.innerHTML = teacherHtml(); afterTeacherRender(); }
     else if (State.tab === 'parent') { main.innerHTML = parentHtml(); afterParentRender(); }
@@ -333,8 +370,12 @@
       } else {
         State.teacher.phase = 'gate';
         State.teacher.session = s || null;
-        if (s && s.signedIn && !s.isAdmin) {
-          State.teacher.gateError = '이 계정은 원장님(admins)으로 등록되어 있지 않아요. schema.sql 맨 아래의 원장님 등록 안내를 따라 주세요.';
+        State.role = 'teacher';
+        State.roleMemo = '';
+        if (s && s.signedIn && s.unknown) {
+          State.teacher.gateError = '계정 정보를 확인하지 못했어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.';
+        } else if (s && s.signedIn && !s.isAdmin) {
+          State.teacher.gateError = '이 계정은 선생님(admins)으로 등록되어 있지 않아요. 원장님께 계정 등록을 요청해 주세요.';
         } else if (s && s.expired) {
           State.teacher.gateError = '로그인이 만료됐어요. 다시 로그인해 주세요.';
         }
@@ -350,7 +391,6 @@
   function enterTeacherWorkspace(session) {
     State.teacher.session = session;
     State.teacher.phase = 'workspace';
-    State.teacher.gateError = '';
     State.teacher.busy = false;
     State.teacher.sub = 'students';
     State.teacher.dataLoading = true;
@@ -368,6 +408,18 @@
     State.teacher.homework = [];
     State.teacher.homeworkSource = '';
     State.teacher.homeworkLoadedDate = '';
+    State.teacher.gameRows = [];
+    State.teacher.gameStudentId = null;
+    State.teacher.staffList = [];
+    State.teacher.staffLoading = false;
+    State.teacher.staffLoaded = false;
+    State.teacher.staffSchemaReady = true;
+    State.teacher.staffError = '';
+    State.teacher.staffEmail = '';
+    State.teacher.staffMemo = '';
+    /* v5 — 역할: 'owner'(원장님) | 'teacher'(선생님). 미확인이면 안전하게 teacher */
+    State.role = (session && session.role === 'owner') ? 'owner' : 'teacher';
+    State.roleMemo = (session && session.memo) ? String(session.memo) : '';
     State.events.loaded = false;
     State.events.source = '';
     render();
@@ -386,12 +438,16 @@
     var range = monthRange(month);
     var tuiMonth = State.teacher.tuitionMonth || monthOf(todayStr());
     var hwDate = State.teacher.attDate || todayStr();
+    /* v5 — 수강료는 원장님만 불러온다 (선생님은 RLS 로도 0행). 게임 기록은 둘 다. */
+    var tuitionP = isOwner() ? Store.listTuition(tuiMonth) : Promise.resolve({ ok: true, source: 'local', records: [] });
+    var gameP = Store.listGameProgress().catch(function () { return []; });
     Promise.all([
       Store.listStudents(),
       Store.listScores(),
       Store.listAttendanceRange(range.from, range.to),
-      Store.listTuition(tuiMonth),
-      Store.listHomework(hwDate)
+      tuitionP,
+      Store.listHomework(hwDate),
+      gameP
     ]).then(function (res) {
       var t = State.teacher;
       t.students = res[0] || [];
@@ -400,16 +456,18 @@
       t.loadedMonths[month] = true;
       t.tuition = (res[3] && res[3].records) || [];
       t.tuitionSource = (res[3] && res[3].source) || 'local';
-      t.tuitionLoaded = tuiMonth;
+      t.tuitionLoaded = isOwner() ? tuiMonth : '';
       t.tuitionLoading = false;
       t.homework = (res[4] && res[4].records) || [];
       t.homeworkSource = (res[4] && res[4].source) || 'local';
       t.homeworkLoadedDate = hwDate;
+      t.gameRows = res[5] || [];
       t.dataLoading = false;
       t.scoreStudentId = t.scoreStudentId || (t.students[0] && t.students[0].id) || null;
       t.reportStudentId = t.reportStudentId || (t.students[0] && t.students[0].id) || null;
       if (t.scoreStudentId && !findStudent(t.scoreStudentId)) t.scoreStudentId = (t.students[0] && t.students[0].id) || null;
       if (t.reportStudentId && !findStudent(t.reportStudentId)) t.reportStudentId = (t.students[0] && t.students[0].id) || null;
+      if (t.gameStudentId && !findStudent(t.gameStudentId)) t.gameStudentId = null;
       if (State.tab === 'teacher') render();
       if (t.sub === 'report') loadReportComment();
     }).catch(function (err) {
@@ -469,8 +527,8 @@
     }
     return '<div class="card gate">' +
       '<div class="gate-seal" aria-hidden="true">구</div>' +
-      '<h2>원장님 로그인</h2>' +
-      '<p>Supabase Authentication 에서 만든 원장님 이메일과 비밀번호로 로그인하세요.</p>' +
+      '<h2>선생님 로그인</h2>' +
+      '<p>원장님 또는 선생님 이메일과 비밀번호로 로그인하세요.</p>' +
       err +
       '<form id="teacherLoginForm" autocomplete="on">' +
         '<div class="field"><label class="label" for="tEmail">이메일</label>' +
@@ -479,7 +537,7 @@
           '<input class="input" id="tPw" name="password" type="password" autocomplete="current-password" placeholder="비밀번호" required></div>' +
         '<button type="submit" class="btn btn-primary btn-block" id="tLoginBtn"' + (t.busy ? ' disabled' : '') + '>' + (t.busy ? '로그인 중…' : '로그인') + '</button>' +
       '</form>' +
-      '<p class="gate-note">계정이 원장님(admins)으로 등록되어 있어야 들어올 수 있어요.<br>등록 방법은 supabase/schema.sql 맨 아래에 있어요.</p>' +
+      '<p class="gate-note">계정이 선생님(admins)으로 등록되어 있어야 들어올 수 있어요.<br>원장님은 수강료·학생 삭제·선생님 관리까지, 선생님은 출결·성적·숙제·리포트·일정·게임 관리를 할 수 있어요.</p>' +
       ((t.session && t.session.signedIn) ? '<div class="mt-12"><button type="button" class="btn btn-line btn-block" data-act="t-logout">다른 계정으로 로그인</button></div>' : '') +
       '</div>';
   }
@@ -488,15 +546,23 @@
     var t = State.teacher;
     var sub = t.sub;
     var session = t.session || {};
-    var subLabel = session.demo ? '체험 모드 · 이 기기에만 저장' : (session.email || '원장님');
-    var seg = [
+    var owner = isOwner();
+    var subLabel = session.demo ? '체험 모드 · 이 기기에만 저장' : (session.email || roleName());
+    var roleLine = roleBadgeText() + roleMemoSuffix();
+    var segItems = [
       { id: 'students', ico: '👧', label: '학생 관리' },
       { id: 'attendance', ico: '✔', label: '오늘 출결' },
       { id: 'scores', ico: '📝', label: '성적·평가' },
       { id: 'report', ico: '💌', label: '월간 리포트' },
-      { id: 'tuition', ico: '💰', label: '수강료' },
+      { id: 'games', ico: '🎮', label: '게임 관리' },
       { id: 'events', ico: '📅', label: '일정·휴원' }
-    ].map(function (s) {
+    ];
+    /* v5 — 수강료 · 선생님 관리는 원장님(owner) 메뉴에만 보인다 */
+    if (owner) {
+      segItems.push({ id: 'tuition', ico: '💰', label: '수강료' });
+      segItems.push({ id: 'staff', ico: '👑', label: '선생님 관리' });
+    }
+    var seg = segItems.map(function (s) {
       return '<button type="button" class="' + (sub === s.id ? 'active' : '') + '" data-act="t-sub" data-sub="' + s.id + '"' +
         (sub === s.id ? ' aria-pressed="true"' : ' aria-pressed="false"') + '>' +
         '<span class="seg-ico" aria-hidden="true">' + s.ico + '</span><span>' + s.label + '</span></button>';
@@ -512,20 +578,33 @@
       if (sub === 'students') body += studentsViewHtml();
       else if (sub === 'attendance') body += attendanceViewHtml();
       else if (sub === 'scores') body += scoresViewHtml();
-      else if (sub === 'tuition') body += tuitionViewHtml();
+      else if (sub === 'games') body += gamesAdminViewHtml();
+      else if (sub === 'tuition') body += owner ? tuitionViewHtml() : ownerOnlyViewHtml('수강료');
+      else if (sub === 'staff') body += owner ? staffViewHtml() : ownerOnlyViewHtml('선생님 관리');
       else if (sub === 'events') body += eventsViewHtml();
       else body += reportViewHtml();
     }
 
     return '<div class="teacher-head">' +
       '<div class="th-hello">' +
-        '<div class="th-title">원장님, 안녕하세요!</div>' +
-        '<div class="th-sub">' + esc(subLabel) + '</div>' +
+        '<div class="th-title">' + roleName() + ', 안녕하세요!</div>' +
+        '<div class="th-sub"><span class="role-pill ' + (owner ? 'owner' : 'teacher') + '">' + esc(roleLine) + '</span> · ' + esc(subLabel) + '</div>' +
       '</div>' +
       '<button type="button" class="btn btn-sm btn-line" data-act="t-logout">로그아웃</button>' +
       '</div>' +
-      '<div class="segment" role="group" aria-label="원장님 메뉴">' + seg + '</div>' +
+      '<div class="segment" role="group" aria-label="선생님 메뉴">' + seg + '</div>' +
       body;
+  }
+
+  /* v5 — 선생님(teacher)이 직접 들어온 원장님 전용 메뉴: 잠금 안내만 보여 준다 */
+  function ownerOnlyViewHtml(feature) {
+    return '<div class="card locked-card" id="ownerOnlyNotice" role="alert">' +
+      '<div class="empty"><span class="e-ico" aria-hidden="true">🔒</span>' +
+      '<b class="lk-title">원장님 전용 메뉴예요</b><br>' +
+      esc(feature) + '는 원장님 계정에서만 볼 수 있어요.<br>출결·성적·숙제·리포트·일정·게임 관리는 그대로 사용할 수 있어요.' +
+      '</div>' +
+      '<div class="btn-row" style="margin-top:10px"><button type="button" class="btn btn-primary btn-block" data-act="t-sub" data-sub="students">학생 관리로 돌아가기</button></div>' +
+      '</div>';
   }
 
   /* ---------- 학생 관리 ---------- */
@@ -558,7 +637,7 @@
           '<button type="button" class="btn btn-sm btn-soft" data-act="share-code" data-id="' + esc(s.id) + '">💬 안내 문구 복사</button>' +
           '<button type="button" class="btn btn-sm btn-line" data-act="reissue-code" data-id="' + esc(s.id) + '">코드 재발급</button>' +
           '<button type="button" class="btn btn-sm btn-line" data-act="edit-student" data-id="' + esc(s.id) + '">수정</button>' +
-          '<button type="button" class="btn btn-sm btn-danger" data-act="delete-student" data-id="' + esc(s.id) + '">삭제</button>' +
+          (isOwner() ? '<button type="button" class="btn btn-sm btn-danger" data-act="delete-student" data-id="' + esc(s.id) + '">삭제</button>' : '') +
         '</div>' +
       '</div>';
     }).join('');
@@ -706,6 +785,8 @@
   }
 
   function confirmDeleteStudent(id) {
+    /* v5 — 학생 완전 삭제는 원장님(owner) 전용 */
+    if (!isOwner()) { toast('원장님 전용 메뉴예요'); return; }
     var s = findStudent(id);
     if (!s) return;
     openSheet({
@@ -1495,6 +1576,8 @@
   }
 
   function upsertTuitionRecord(studentId, patch) {
+    /* v5 — 선생님은 수강료를 저장할 수 없다 (원장님 전용) */
+    if (!isOwner()) return null;
     var t = State.teacher;
     var ym = t.tuitionMonth;
     var st = findStudent(studentId);
@@ -1540,6 +1623,8 @@
   }
 
   function loadTuitionMonth(ym) {
+    /* v5 — 선생님은 수강료를 불러오지 않는다 (원장님 전용) */
+    if (!isOwner()) return;
     var t = State.teacher;
     if (!/^\d{4}-\d{2}$/.test(String(ym))) return;
     t.tuitionMonth = ym;
@@ -1565,12 +1650,302 @@
     if (t.phase === 'workspace' && t.sub === 'report') {
       redrawReport();
     }
-    if (t.phase === 'workspace' && t.sub === 'tuition' && t.tuitionLoaded !== t.tuitionMonth && !t.tuitionLoading) {
+    /* v5 — 수강료·선생님 관리는 원장님(owner)만 불러온다 */
+    if (isOwner() && t.phase === 'workspace' && t.sub === 'tuition' && t.tuitionLoaded !== t.tuitionMonth && !t.tuitionLoading) {
       loadTuitionMonth(t.tuitionMonth);
+    }
+    if (isOwner() && t.phase === 'workspace' && t.sub === 'staff' && !t.staffLoaded && !t.staffLoading) {
+      loadStaff();
     }
     if (t.phase === 'workspace' && t.sub === 'events' && !State.events.loaded && !State.events.loading) {
       loadEvents({ pushLocal: true });
     }
+  }
+
+  /* =========================================================
+     v5 — ① 게임 관리 (원장님·선생님 공용)  ② 선생님 관리 (원장님 전용)
+     ========================================================= */
+  var GAME_ADMIN_META = {
+    gugudan: { ico: '🪜', name: '무한의 구구단 계단', cls: 'gc-gugudan' },
+    racing: { ico: '🏎️', name: '블록 레이싱', cls: 'gc-racing' },
+    addsub: { ico: '🎈', name: '팡팡 덧셈·뺄셈', cls: 'gc-addsub' }
+  };
+  var GUGUDAN_MODE_LABELS = {
+    counting: '수 세기', mul25: '2~5단', mul34: '3~4단', mul67: '6~7단', mul89: '8~9단', mulAll: '전체',
+    dan2: '2단', dan3: '3단', dan4: '4단', dan5: '5단', dan6: '6단', dan7: '7단', dan8: '8단', dan9: '9단'
+  };
+  var CHAR_KO = {
+    cat: '고양이', rabbit: '토끼', dog: '강아지', robot: '로봇', dino: '공룡', capybara: '카피바라',
+    quokka: '쿼카', panda: '판다', shark: '상어', slime: '슬라임', unicorn: '유니콘', astronaut: '우주인'
+  };
+  var EXTRA_GAME_LINKS = [
+    { key: 'review', ico: '🔥', label: '오답 다시 풀기' },
+    { key: 'room', ico: '🏠', label: '내 방 꾸미기' },
+    { key: 'ranking', ico: '🏆', label: '실시간 랭킹' },
+    { key: 'division', ico: '⚔️', label: '나눗셈 성 구출' },
+    { key: 'multiply', ico: '👑', label: '로얄 곱셈 왕국' },
+    { key: 'geometry', ico: '🧊', label: '입체도형 챌린지' }
+  ];
+
+  function gameRowOf(studentId, game) {
+    var rows = State.teacher.gameRows || [];
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i] && rows[i].studentId === studentId && rows[i].game === game) return rows[i];
+    }
+    return null;
+  }
+
+  function gamesAdminViewHtml() {
+    var t = State.teacher;
+    if (!t.students.length) {
+      return '<div class="sec-head"><h2 class="sec-title">🎮 게임 관리</h2></div>' +
+        '<div class="card"><div class="empty"><span class="e-ico" aria-hidden="true">🎮</span>먼저 ‘학생 관리’에서 학생을 등록해 주세요.</div></div>';
+    }
+    var st = findStudent(t.gameStudentId) || t.students[0];
+    var chips = t.students.map(function (s) {
+      var on = s.id === st.id;
+      return '<button type="button" class="chip' + (on ? ' active' : '') + '" data-act="game-student" data-id="' + esc(s.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+        '<span>' + esc(s.name) + '</span>' + (s.grade ? '<span class="c-sub">' + esc(s.grade) + '</span>' : '') + '</button>';
+    }).join('');
+
+    function coinBox(game) {
+      var row = gameRowOf(st.id, game);
+      var coins = row ? (Number(row.coins) || 0) : 0;
+      return '<div class="gma-coin-row">' +
+        '<label class="gma-coin-lbl" for="gameCoins_' + game + '">🪙 코인</label>' +
+        '<input class="input gma-coin-input" id="gameCoins_' + game + '" type="number" inputmode="numeric" min="0" max="10000000" step="1" value="' + coins + '" data-act="game-coins-input" data-game="' + game + '" aria-label="' + esc(st.name) + ' ' + GAME_ADMIN_META[game].name + ' 코인">' +
+        '<button type="button" class="btn btn-sm btn-primary" data-act="game-coins-save" data-game="' + game + '" data-id="' + esc(st.id) + '">저장</button>' +
+      '</div>';
+    }
+
+    var gg = gameRowOf(st.id, 'gugudan');
+    var rc = gameRowOf(st.id, 'racing');
+    var ab = gameRowOf(st.id, 'addsub');
+
+    var ggBody;
+    if (gg) {
+      var bm = gg.best_by_mode || {};
+      var modeChips = Object.keys(GUGUDAN_MODE_LABELS).filter(function (m) { return Number(bm[m]) > 0; }).map(function (m) {
+        return '<span class="gma-chip">' + esc(GUGUDAN_MODE_LABELS[m]) + ' <b>' + (Number(bm[m]) || 0) + '</b></span>';
+      }).join('');
+      ggBody = '<div class="gma-stats">' +
+          '<span class="gma-chip">최고 계단 <b>' + (Number(gg.best_stairs) || 0) + '계단</b></span>' +
+          '<span class="gma-chip">보유 캐릭터 <b>' + ((gg.owned_chars || []).length) + '종</b></span>' +
+          '<span class="gma-chip">현재 캐릭터 <b>' + esc(CHAR_KO[gg.current_char] || gg.current_char || '고양이') + '</b></span>' +
+        '</div>' + (modeChips ? '<div class="gma-stats gma-modes">' + modeChips + '</div>' : '');
+    } else {
+      ggBody = '<div class="gma-empty">아직 게임 기록이 없어요.</div>';
+    }
+
+    var rcBody;
+    if (rc) {
+      var starsTotal = Store.starsTotal(rc.stars);
+      var stageStars = (rc.stars || []).slice(0, 12).map(function (v, i) {
+        var n = Math.min(3, Math.max(0, Number(v) || 0));
+        return n ? '<span class="gma-star">' + (i + 1) + '단계 ' + new Array(n + 1).join('★') + '</span>' : '';
+      }).join('');
+      rcBody = '<div class="gma-stats">' +
+          '<span class="gma-chip">완주 <b>' + (Number(rc.clears) || 0) + '판</b></span>' +
+          '<span class="gma-chip">별 <b>' + starsTotal + ' / 36개</b></span>' +
+        '</div>' + (stageStars ? '<div class="gma-stats gma-modes">' + stageStars + '</div>' : '');
+    } else {
+      rcBody = '<div class="gma-empty">아직 게임 기록이 없어요.</div>';
+    }
+
+    var abBody;
+    if (ab) {
+      var bm2 = ab.best_by_mode || {};
+      abBody = '<div class="gma-stats">' + ADDSUB_LEVELS.map(function (lv) {
+        var v = Number(bm2[lv.key]) || 0;
+        return '<span class="gma-chip' + (v ? '' : ' dim') + '">' + esc(lv.name) + ' <b>' + (v ? v + '점' : '–') + '</b></span>';
+      }).join('') + '</div>';
+    } else {
+      abBody = '<div class="gma-empty">아직 게임 기록이 없어요.</div>';
+    }
+
+    function gameCard(game, body) {
+      var meta = GAME_ADMIN_META[game];
+      return '<div class="card gma-card ' + meta.cls + '" data-game-card="' + game + '">' +
+        '<div class="gma-head"><span class="gma-ico" aria-hidden="true">' + meta.ico + '</span>' +
+          '<div class="grow"><div class="gma-name">' + meta.name + '</div><div class="gma-sub">' + esc(st.name) + ' 학생 기록</div></div>' +
+          '<button type="button" class="btn btn-xs btn-primary" data-act="open-student-game" data-game="' + game + '" data-id="' + esc(st.id) + '">▶ 열기</button></div>' +
+        body + coinBox(game) +
+      '</div>';
+    }
+
+    var quickLinks = EXTRA_GAME_LINKS.map(function (g) {
+      return '<button type="button" class="gma-link" data-act="open-student-game" data-game="' + g.key + '" data-id="' + esc(st.id) + '"><span aria-hidden="true">' + g.ico + '</span>' + g.label + '</button>';
+    }).join('');
+
+    return '<div class="sec-head"><h2 class="sec-title">🎮 게임 관리</h2><span class="sec-sub">원장님 · 선생님 공용</span></div>' +
+      '<div class="chip-row" aria-label="학생 선택">' + chips + '</div>' +
+      '<div class="cloud-note"><span aria-hidden="true">☁️</span><span>학생들이 게임을 하면 기록이 여기에 바로 보여요. 코인은 여기서 고칠 수 있어요.</span></div>' +
+      gameCard('gugudan', ggBody) + gameCard('racing', rcBody) + gameCard('addsub', abBody) +
+      '<div class="card gma-links-card">' +
+        '<div class="card-title">🎯 게임 바로가기 <span class="ct-right">' + esc(st.name) + ' 학생으로 열기</span></div>' +
+        '<div class="gma-links">' + quickLinks + '</div>' +
+        '<p class="hint" style="margin-top:8px">게임을 열면 이 학생의 이름과 코드로 들어가요. 게임 화면 위 <b>← 나가기</b>를 누르면 여기로 돌아와요.</p>' +
+      '</div>' +
+      '<p class="hint" style="margin:2px 4px 0">코인을 고치면 클라우드의 게임 기록에 바로 저장돼요. 최고 계단·별·완주 수 같은 기록은 게임을 하면서 자동으로 쌓여요.</p>';
+  }
+
+  function saveGameCoinsAction(studentId, game) {
+    var t = State.teacher;
+    var st = findStudent(studentId);
+    if (!st || !GAME_ADMIN_META[game]) return;
+    var input = document.getElementById('gameCoins_' + game);
+    var coins = parseInt(input ? String(input.value).replace(/[^0-9-]/g, '') : '', 10);
+    if (!isFinite(coins) || coins < 0) { toast('코인은 0 이상의 숫자로 입력해 주세요'); return; }
+    if (coins > 10000000) coins = 10000000;
+    if (input) input.disabled = true;
+    Store.saveGameCoins(studentId, game, coins).then(function (row) {
+      if (input) { input.disabled = false; input.value = String(coins); }
+      t.gameRows = (t.gameRows || []).filter(function (r) { return !(r && r.studentId === studentId && r.game === game); }).concat([row]);
+      toast(st.name + ' · ' + GAME_ADMIN_META[game].name + ' 코인을 ' + coins + '개로 저장했어요');
+      /* 새 행이 생겼을 수 있으니 기록 카드도 다시 그린다 */
+      if (State.tab === 'teacher' && State.teacher.sub === 'games') render();
+    }).catch(function (err) {
+      if (input) input.disabled = false;
+      toast((err && err.message) || '코인을 저장하지 못했어요');
+    });
+  }
+
+  /* 게임 관리 → 게임 바로가기: 이 학생(이름+코드)으로 게임 오버레이를 연다 */
+  function openStudentGame(studentId, gameKey) {
+    var st = findStudent(studentId);
+    var g = GAMES[gameKey];
+    if (!st || !g) return;
+    var gname = gameKeyName(st.name);
+    function launch(progress) {
+      try { writeProgressToLocal(gname, progress || {}); } catch (e) {}
+      State.games.session = { mode: 'code', name: st.name, code: st.code, gameName: gname, progress: progress || {} };
+      State.games.phase = 'lobby';
+      State.games.error = '';
+      State.games.hwCheckedKey = '';
+      State.games.hwDoneToday = false;
+      openGameOverlay(gameKey);
+    }
+    Store.getGameProgress(st.name, st.code).then(function (res) {
+      launch((res && res.ok && res.progress) || {});
+    }).catch(function () {
+      launch({});
+    });
+  }
+
+  function refreshGameRows() {
+    return Store.listGameProgress().then(function (rows) {
+      State.teacher.gameRows = rows || [];
+      if (State.tab === 'teacher' && State.teacher.phase === 'workspace' && State.teacher.sub === 'games') render();
+    }).catch(function () {});
+  }
+
+  /* ---------- v5: 선생님 관리 (원장님 전용) ---------- */
+  function staffSqlText() {
+    var email = String(State.teacher.staffEmail || '').trim().toLowerCase() || 'teacher@example.com';
+    var memo = String(State.teacher.staffMemo || '').trim().replace(/'/g, "''") || '선생님';
+    return [
+      '-- ① Supabase → Authentication → Users → Add user 로 아래 이메일 계정을 먼저 만듭니다. (Auto Confirm User 체크)',
+      '-- ② 그다음 이 SQL 을 SQL Editor 에 붙여넣고 [Run] 한 번만 실행하세요.',
+      'insert into public.admins (user_id, role, memo)',
+      "select id, 'teacher', '" + memo + "'",
+      '  from auth.users',
+      " where lower(email) = lower('" + email + "')",
+      'on conflict (user_id) do update',
+      '  set role = excluded.role,',
+      '      memo = excluded.memo;'
+    ].join('\n');
+  }
+
+  function updateStaffSqlPreview() {
+    var el = $('#staffSqlPreview');
+    if (el) el.textContent = staffSqlText();
+  }
+
+  function loadStaff() {
+    var t = State.teacher;
+    if (t.staffLoading) return;
+    t.staffLoading = true;
+    t.staffError = '';
+    if (State.tab === 'teacher' && State.teacher.sub === 'staff') render();
+    Store.listAdmins().then(function (res) {
+      t.staffLoading = false;
+      t.staffLoaded = true;
+      if (res && res.ok) {
+        t.staffList = res.items || [];
+        t.staffSchemaReady = res.schemaReady !== false;
+      } else {
+        t.staffList = [];
+        t.staffError = (res && res.error) || '목록을 불러오지 못했어요.';
+      }
+      if (State.tab === 'teacher' && State.teacher.sub === 'staff') render();
+    }).catch(function (err) {
+      t.staffLoading = false;
+      t.staffLoaded = true;
+      t.staffError = (err && err.message) || '목록을 불러오지 못했어요.';
+      if (State.tab === 'teacher' && State.teacher.sub === 'staff') render();
+    });
+  }
+
+  function copyStaffSql() {
+    var email = String(State.teacher.staffEmail || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      toast('선생님 이메일을 먼저 정확히 입력해 주세요');
+      var el = $('#staffEmail');
+      if (el) el.focus();
+      return;
+    }
+    copyOrShow(staffSqlText(), '선생님 추가용 SQL을 복사했어요 · SQL Editor 에 붙여넣고 Run', '선생님 추가 SQL');
+  }
+
+  function staffViewHtml() {
+    var t = State.teacher;
+    var items = t.staffList || [];
+    var listHtml;
+    if (t.staffLoading) {
+      listHtml = '<div class="empty"><div class="spinner" style="margin:0 auto 10px"></div>등록된 계정을 불러오는 중이에요…</div>';
+    } else if (t.staffError) {
+      listHtml = '<div class="err-box" role="alert"><span aria-hidden="true">⚠️</span><span>' + esc(t.staffError) + '</span></div>' +
+        '<div class="mt-12"><button type="button" class="btn btn-soft btn-block" data-act="staff-reload">다시 불러오기</button></div>';
+    } else {
+      listHtml = items.map(function (a) {
+        var own = a.role === 'owner';
+        var me = t.session && t.session.userId && t.session.userId === a.userId;
+        return '<div class="staff-row" data-staff-role="' + esc(a.role) + '">' +
+          '<span class="staff-ico ' + (own ? 'owner' : 'teacher') + '" aria-hidden="true">' + (own ? '👑' : '👩‍🏫') + '</span>' +
+          '<div class="grow">' +
+            '<div class="staff-name">' + esc(a.memo || (own ? '원장님' : '선생님')) + (me ? ' <span class="staff-me">나</span>' : '') + '</div>' +
+            '<div class="staff-sub">' + (own ? '원장님 (owner)' : '선생님 (teacher)') + ' · ID ' + esc(String(a.userId || '').slice(0, 8)) + '…</div>' +
+          '</div>' +
+        '</div>';
+      }).join('') || '<div class="empty">등록된 계정이 없어요.</div>';
+    }
+    var schemaNote = (t.staffSchemaReady === false || (t.session && t.session.schemaReady === false))
+      ? '<div class="info-box staff-schema-note"><b>아직 migration_v5.sql 실행 전이에요.</b><br>Supabase SQL Editor 에서 migration_v5.sql 을 한 번 실행하면 역할(원장님/선생님)이 켜져요. 그 전까지는 예전처럼 모든 admins 계정이 원장님으로 동작해요.</div>'
+      : '';
+    return '<div class="sec-head"><h2 class="sec-title">👑 선생님 관리</h2><span class="sec-sub">원장님 전용</span></div>' +
+      schemaNote +
+      '<div class="card">' +
+        '<div class="card-title">등록된 계정 <span class="ct-right">' + items.length + '명</span></div>' +
+        listHtml +
+        '<p class="hint" style="margin-top:8px">이메일은 Supabase Authentication 에만 있어서 여기에는 표시 이름과 역할만 보여요.</p>' +
+      '</div>' +
+      '<div class="card staff-add-card">' +
+        '<div class="card-title">👩‍🏫 새 선생님 추가</div>' +
+        '<div class="info-box" style="margin-bottom:10px">선생님은 <b>출결 · 성적 · 숙제 · 월간 리포트 · 일정·휴원 · 게임 관리</b>를 할 수 있고, <b>수강료 · 학생 삭제 · 선생님 관리</b>는 원장님만 볼 수 있어요.</div>' +
+        '<div class="field"><label class="label" for="staffEmail">선생님 이메일</label>' +
+          '<input class="input" id="staffEmail" type="email" inputmode="email" autocomplete="off" spellcheck="false" placeholder="teacher@example.com" value="' + esc(t.staffEmail || '') + '" data-act="staff-email"></div>' +
+        '<div class="field"><label class="label" for="staffMemo">표시 이름 <span class="opt">(선택 · 앱에 보이는 이름)</span></label>' +
+          '<input class="input" id="staffMemo" maxlength="20" placeholder="예: 이지은 선생님" value="' + esc(t.staffMemo || '') + '" data-act="staff-memo"></div>' +
+        '<div class="field"><label class="label" for="staffSqlPreview">복붙용 SQL</label>' +
+          '<pre class="staff-sql" id="staffSqlPreview">' + esc(staffSqlText()) + '</pre></div>' +
+        '<button type="button" class="btn btn-primary btn-block" id="staffCopyBtn" data-act="staff-copy-sql">📋 SQL 복사하기</button>' +
+        '<div class="info-box staff-steps">' +
+          '<b>순서</b><br>' +
+          '1. Supabase Dashboard → <b>Authentication → Users → Add user</b> 에서 위 이메일과 비밀번호로 계정을 만들고 <b>Auto Confirm User</b> 를 켜요.<br>' +
+          '2. 위 <b>SQL 복사하기</b> → SQL Editor → New query 에 붙여넣고 <b>Run</b>.<br>' +
+          '3. 선생님께 이메일·비밀번호와 앱 주소를 알려 주면, 앱의 <b>출결·관리</b> 탭에서 로그인해 바로 쓸 수 있어요.' +
+        '</div>' +
+      '</div>';
   }
 
   /* =========================================================
@@ -2746,6 +3121,7 @@
     }
     if (State.games.session) flushQueue();
     if (State.tab === 'games') render();
+    else if (State.tab === 'teacher' && State.teacher.phase === 'workspace' && State.teacher.sub === 'games') refreshGameRows();
   }
 
   window.addEventListener('popstate', function () {
@@ -2786,13 +3162,23 @@
           if (t.session && t.session !== oldSession && t.session.signedIn) return;
           t.phase = 'gate'; t.session = null; t.sub = 'students'; t.students = []; t.scores = []; t.attendance = [];
           t.gateError = ''; t.busy = false;
+          State.role = 'teacher'; State.roleMemo = '';
           render();
           toast('로그아웃했어요');
         });
         break;
       }
-      case 't-sub':
-        t.sub = target.getAttribute('data-sub') || 'students';
+      case 't-sub': {
+        var wantedSub = target.getAttribute('data-sub') || 'students';
+        /* v5 — 수강료·선생님 관리는 원장님 전용: 직접 눌러도 안내만 */
+        if ((wantedSub === 'tuition' || wantedSub === 'staff') && !isOwner()) {
+          t.sub = wantedSub;
+          toast('원장님 전용 메뉴예요');
+          render();
+          window.scrollTo(0, 0);
+          break;
+        }
+        t.sub = wantedSub;
         if (t.sub === 'events') { State.events.loaded = false; State.events.loading = false; loadEvents({ pushLocal: true }); }
         render();
         window.scrollTo(0, 0);
@@ -2805,6 +3191,7 @@
           if (t.reportCommentFor !== t.reportStudentId + '|' + t.reportMonth) loadReportComment();
         }
         break;
+      }
       case 't-reload': loadTeacherData(); break;
       case 'add-student': openStudentSheet(null); break;
       case 'edit-student': {
@@ -2815,7 +3202,18 @@
       case 'copy-code': copyCode(target.getAttribute('data-id')); break;
       case 'share-code': shareCode(target.getAttribute('data-id')); break;
       case 'reissue-code': confirmReissue(target.getAttribute('data-id')); break;
-      case 'delete-student': confirmDeleteStudent(target.getAttribute('data-id')); break;
+      case 'delete-student':
+        if (!isOwner()) { toast('원장님 전용 메뉴예요'); break; }
+        confirmDeleteStudent(target.getAttribute('data-id')); break;
+
+      /* --- v5: 게임 관리 (원장님·선생님 공용) --- */
+      case 'game-student': t.gameStudentId = target.getAttribute('data-id'); render(); break;
+      case 'game-coins-save': saveGameCoinsAction(target.getAttribute('data-id'), target.getAttribute('data-game')); break;
+      case 'open-student-game': openStudentGame(target.getAttribute('data-id'), target.getAttribute('data-game')); break;
+
+      /* --- v5: 선생님 관리 (원장님 전용) --- */
+      case 'staff-reload': t.staffLoaded = false; loadStaff(); break;
+      case 'staff-copy-sql': copyStaffSql(); break;
 
       /* --- 출결 --- */
       case 'att-prev-day': moveAttDate(addDays(t.attDate, -1)); break;
@@ -2855,10 +3253,17 @@
       case 'delete-event': confirmDeleteEvent(target.getAttribute('data-id')); break;
 
       /* --- 수강료 (v3 · 원장님 전용) --- */
-      case 'tuition-prev-month': loadTuitionMonth(addMonths(t.tuitionMonth, -1)); break;
-      case 'tuition-next-month': loadTuitionMonth(addMonths(t.tuitionMonth, 1)); break;
-      case 'tuition-this-month': loadTuitionMonth(monthOf(todayStr())); break;
+      case 'tuition-prev-month':
+        if (!isOwner()) { toast('원장님 전용 메뉴예요'); break; }
+        loadTuitionMonth(addMonths(t.tuitionMonth, -1)); break;
+      case 'tuition-next-month':
+        if (!isOwner()) { toast('원장님 전용 메뉴예요'); break; }
+        loadTuitionMonth(addMonths(t.tuitionMonth, 1)); break;
+      case 'tuition-this-month':
+        if (!isOwner()) { toast('원장님 전용 메뉴예요'); break; }
+        loadTuitionMonth(monthOf(todayStr())); break;
       case 'tuition-status': {
+        if (!isOwner()) { toast('원장님 전용 메뉴예요'); break; }
         var tSid = target.getAttribute('data-student-id');
         var tSt = target.getAttribute('data-status') === 'paid' ? 'paid' : 'unpaid';
         var curRec = tuitionRecordOf(tSid, t.tuitionMonth);
@@ -2893,14 +3298,18 @@
     } else if (act === 'att-note') {
       onAttendanceNoteChange(target.getAttribute('data-student-id'), target.value);
     } else if (act === 'tuition-amount') {
+      if (!isOwner()) return;
       var amt = parseInt(String(target.value).replace(/[^0-9-]/g, ''), 10);
       if (!isFinite(amt) || amt < 0) amt = 0;
       upsertTuitionRecord(target.getAttribute('data-student-id'), { amount: Math.min(10000000, amt) });
     } else if (act === 'tuition-paid-on') {
+      if (!isOwner()) return;
       upsertTuitionRecord(target.getAttribute('data-student-id'), { paidOn: target.value || '' });
     } else if (act === 'tuition-method') {
+      if (!isOwner()) return;
       upsertTuitionRecord(target.getAttribute('data-student-id'), { method: target.value || 'transfer' });
     } else if (act === 'tuition-memo') {
+      if (!isOwner()) return;
       upsertTuitionRecord(target.getAttribute('data-student-id'), { memo: String(target.value || '').trim() });
     }
   }
@@ -2910,6 +3319,8 @@
     if (!target || !target.getAttribute) return;
     var act = target.getAttribute('data-act');
     if (act === 'report-comment') onReportCommentInput(target.value);
+    else if (act === 'staff-email') { State.teacher.staffEmail = target.value; updateStaffSqlPreview(); }
+    else if (act === 'staff-memo') { State.teacher.staffMemo = target.value; updateStaffSqlPreview(); }
   }
 
   function handleMainSubmit(e) {
@@ -2930,7 +3341,9 @@
         else if (res && res.signedIn && !res.isAdmin) {
           t.phase = 'gate';
           t.session = res;
-          t.gateError = '이 계정은 원장님(admins)으로 등록되어 있지 않아요. schema.sql 맨 아래의 원장님 등록 안내를 따라 주세요.';
+          t.gateError = res.unknown
+            ? '계정 정보를 확인하지 못했어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.'
+            : '이 계정은 선생님(admins)으로 등록되어 있지 않아요. 원장님께 계정 등록을 요청해 주세요.';
           render();
         } else { t.phase = 'gate'; render(); }
       }).catch(function (err) {
