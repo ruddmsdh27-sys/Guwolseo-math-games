@@ -316,6 +316,7 @@ a{ color:inherit; }
 .av-thumb.z-full .av-thumb-in{ transform:scale(1.02); }
 .av-thumb.z-head .av-thumb-in{ transform:translateY(36%) scale(1.8); }
 .av-thumb.z-hat .av-thumb-in{ transform:translateY(42%) scale(1.85); }
+.av-thumb.z-hat-pom .av-thumb-in{ transform:translateY(15%) scale(1.39); } /* v19: 방울 달린 털모자 썸네일 — 방울까지 잘리지 않게 */
 .av-thumb.z-face .av-thumb-in{ transform:translateY(27.5%) scale(1.72); }
 .swatches{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
 .swatch{
@@ -348,6 +349,7 @@ a{ color:inherit; }
 .av-thumb.z-full .av-thumb-in{ transform:scale(1.02); }
 .av-thumb.z-head .av-thumb-in{ transform:translateY(36%) scale(1.8); }
 .av-thumb.z-hat .av-thumb-in{ transform:translateY(42%) scale(1.85); }
+.av-thumb.z-hat-pom .av-thumb-in{ transform:translateY(15%) scale(1.39); } /* v19: 방울 달린 털모자 썸네일 — 방울까지 잘리지 않게 */
 .av-thumb.z-face .av-thumb-in{ transform:translateY(27.5%) scale(1.72); }
 .item-card.previewing{ border-color:#2C8FE0; background:#F0F8FF; box-shadow:0 4px 0 #A8D3F5; }
 .item-card.previewing .art{ background:#FFFFFF; }
@@ -755,7 +757,7 @@ body.modal-open{ overflow:hidden; }
   cleanupOrphanRoomKeys();
 
   /* =========================================================
-     2. 아이템 목록 (6개 카테고리 · 31종: 기본 0원 ~ 150코인)
+     2. 아이템 목록 (6개 카테고리 · 33종: 기본 0원 ~ 150코인 · v19 2027년 1월 신상 2종 포함)
      ========================================================= */
   var CATS = [
     { key: 'wall',  label: '벽지',      ico: '🎨' },
@@ -791,6 +793,8 @@ body.modal-open{ overflow:hidden; }
     { id: 'light_garland', cat: 'light', name: '무지개 가랜드',   price: 35 },
     { id: 'light_moon',    cat: 'light', name: '달빛 무드등',     price: 55 },
     { id: 'light_tree',    cat: 'light', name: '크리스마스 트리', price: 100 },
+    /* v19: 2027년 1월(신년·겨울) 신상 */
+    { id: 'light_snow',    cat: 'light', name: '눈사람 무드등',   price: 45 },
     /* 소품·식물 (5) */
     { id: 'prop_plant',    cat: 'prop', name: '작은 화분',      price: 15 },
     { id: 'prop_globe',    cat: 'prop', name: '지구본',         price: 30 },
@@ -802,6 +806,7 @@ body.modal-open{ overflow:hidden; }
     { id: 'pet_cat',      cat: 'pet', name: '아기 고양이',      price: 50 },
     { id: 'pet_dog',      cat: 'pet', name: '강아지',           price: 50 },
     { id: 'pet_capybara', cat: 'pet', name: '귤 얹은 카피바라', price: 90 },
+    { id: 'pet_penguin',  cat: 'pet', name: '아기 펭귄',        price: 95 },
     { id: 'pet_quokka',   cat: 'pet', name: '웃는 쿼카',        price: 110 },
     { id: 'pet_unicorn',  cat: 'pet', name: '미니 유니콘',      price: 150 }
   ];
@@ -812,7 +817,7 @@ body.modal-open{ overflow:hidden; }
   /* =========================================================
      2-B. 나만의 아바타 코디 (v14 · 동화풍 2D 일러스트 PNG/WebP 레이어)
      · 무료 기본: 성별 2 · 피부 톤 4 · 머리색 6 · 기본 헤어 2 · 기본 티셔츠
-     · 코인 해금: 헤어 4종(30~55) · 옷 6종(40~80) · 모자·머리장식 4종(25~55) · 안경·소품 3종(25~45)
+     · 코인 해금: 헤어 4종(30~55) · 옷 7종(40~80) · 모자·머리장식 5종(25~55) · 안경·소품 3종(25~45)
      · 저장: room_<이름>_avatar / 구매는 room_<이름>_owned · room_<이름>_spent 공유
      ========================================================= */
   var AVATAR_CATS = [
@@ -832,7 +837,7 @@ body.modal-open{ overflow:hidden; }
     { id: 'hair_pony',       cat: 'hair',   name: '하이 포니테일',   price: 40, asset: 'hair_pony' },
     { id: 'hair_twintail',   cat: 'hair',   name: '러블리 양갈래',   price: 45, asset: 'hair_twintail' },
     { id: 'hair_wave',       cat: 'hair',   name: '롱 웨이브',       price: 55, asset: 'hair_wave' },
-    /* 옷 (7종: 무료 기본 1 + 코인 6) */
+    /* 옷 (8종: 무료 기본 1 + 코인 7 — v19 신상 파스텔 설빔 한복 포함) */
     { id: 'outfit_tee',      cat: 'outfit', name: '기본 티셔츠',     price: 0,  asset: null, nolayer: true },
     { id: 'outfit_hoodie',   cat: 'outfit', name: '파스텔 후드티',   price: 40, asset: 'outfit_hoodie' },
     { id: 'outfit_overall',  cat: 'outfit', name: '노란 멜빵바지',   price: 45, asset: 'outfit_overall' },
@@ -840,12 +845,14 @@ body.modal-open{ overflow:hidden; }
     { id: 'outfit_uniform',  cat: 'outfit', name: '세라복 교복',     price: 60, asset: 'outfit_uniform', lg: 'girl' },
     { id: 'outfit_wizard',   cat: 'outfit', name: '별빛 마법사 로브', price: 75, asset: 'outfit_wizard' },
     { id: 'outfit_space',    cat: 'outfit', name: '우주복',          price: 80, asset: 'outfit_space' },
-    /* 모자·머리장식 (5종: 없음 0 + 코인 4) */
+    { id: 'outfit_hanbok',   cat: 'outfit', name: '파스텔 설빔 한복', price: 75, asset: 'outfit_hanbok' },
+    /* 모자·머리장식 (6종: 없음 0 + 코인 5 — v19 신상 겨울 방울 털모자 포함) */
     { id: 'hat_none',        cat: 'hat',    name: '없음',            price: 0,  asset: null, nolayer: true },
     { id: 'hat_ribbon',      cat: 'hat',    name: '핑크 리본',       price: 25, asset: 'hat_ribbon' },
     { id: 'hat_cap',         cat: 'hat',    name: '블루 볼캡',       price: 25, asset: 'hat_cap' },
     { id: 'hat_catband',     cat: 'hat',    name: '고양이 귀 머리띠', price: 35, asset: 'hat_catband' },
     { id: 'hat_crown',       cat: 'hat',    name: '반짝 왕관',       price: 55, asset: 'hat_crown' },
+    { id: 'hat_snow',        cat: 'hat',    name: '겨울 방울 털모자', price: 35, asset: 'hat_snow' },
     /* 안경·소품 (4종: 없음 0 + 코인 3) */
     { id: 'acc_none',        cat: 'acc',    name: '없음',            price: 0,  asset: null, nolayer: true },
     { id: 'acc_glasses',     cat: 'acc',    name: '동글 안경',       price: 25, asset: 'acc_glasses' },
@@ -1173,7 +1180,7 @@ body.modal-open{ overflow:hidden; }
   function avZoomFor(cat, id) {
     if (cat === 'hair') return 'z-head';
     if (cat === 'outfit') return 'z-full';
-    if (cat === 'hat') return id === 'hat_none' ? 'z-head' : 'z-hat';
+    if (cat === 'hat') return id === 'hat_none' ? 'z-head' : (id === 'hat_snow' ? 'z-hat-pom' : 'z-hat');
     if (cat === 'acc') {
       if (id === 'acc_wand') return 'z-full';
       return 'z-face';
@@ -1224,6 +1231,7 @@ body.modal-open{ overflow:hidden; }
      · base = 기본 크기 배율 (작품 원본 좌표 → 방 360×440 좌표)
      · home = 처음 꺼낼 때 놓이는 중심 좌표 */
   /* v16: 가구·조명·창문·소품·펫 20종을 동화풍 WebP 일러스트(furniture/<id>.webp)로 교체.
+     v19: 2027년 1월 신상 2종(light_snow 눈사람 무드등 · pet_penguin 아기 펭귄) 추가 — 총 22종.
      · bb 는 각 이미지의 실제 알파 경계 비율(content w:h)과 같은 [x, y, w, h] — 늘리거나 줄여도 찌그러짐 없음
      · base 는 1 고정, home 은 처음 꺼낼 때의 중심 좌표 */
   var PLACE = {
@@ -1237,6 +1245,7 @@ body.modal-open{ overflow:hidden; }
     light_garland: { bb: [30.0, 8.6, 300.0, 86.7],     base: 1, home: [180, 52] },
     light_moon:    { bb: [40.0, 50.8, 104.0, 122.5],   base: 1, home: [92, 112] },
     light_tree:    { bb: [35.9, 238.0, 120.2, 196.0],  base: 1, home: [96, 336] },
+    light_snow:    { bb: [47.0, 54.0, 90.0, 120.0],    base: 1, home: [92, 114] },
     prop_plant:    { bb: [29.0, 353.9, 58.0, 68.3],    base: 1, home: [58, 388] },
     prop_globe:    { bb: [269.0, 348.5, 62.0, 83.0],   base: 1, home: [300, 390] },
     prop_shelf:    { bb: [106.0, 70.5, 104.0, 70.9],   base: 1, home: [158, 106] },
@@ -1245,6 +1254,7 @@ body.modal-open{ overflow:hidden; }
     pet_cat:       { bb: [141.5, 336.0, 77.0, 96.0],   base: 1, home: [180, 384] },
     pet_dog:       { bb: [138.8, 336.0, 82.3, 96.0],   base: 1, home: [180, 384] },
     pet_capybara:  { bb: [150.2, 336.0, 59.5, 96.0],   base: 1, home: [180, 384] },
+    pet_penguin:   { bb: [144.1, 336.0, 71.8, 96.0],   base: 1, home: [180, 384] },
     pet_quokka:    { bb: [148.7, 336.0, 62.6, 96.0],   base: 1, home: [180, 384] },
     pet_unicorn:   { bb: [145.4, 336.0, 69.1, 96.0],   base: 1, home: [180, 384] }
   };
@@ -2347,7 +2357,7 @@ body.modal-open{ overflow:hidden; }
     return 'translate(' + (+p.x).toFixed(1) + ' ' + (+p.y).toFixed(1) + ') scale(' + sx.toFixed(3) + ' ' + k.toFixed(3) + ') translate(' + (-cx).toFixed(1) + ' ' + (-cy).toFixed(1) + ')';
   }
   function placedArt(id, night) {
-    /* v16: 20종 모두 동화풍 WebP 일러스트 */
+    /* v16: 20종 + v19 신상 2종 모두 동화풍 WebP 일러스트 */
     if (isFurnArt(id)) return furnArt(id);
     return OBJ[id] || '';
   }
@@ -2602,8 +2612,8 @@ body.modal-open{ overflow:hidden; }
       html += '<div class="av-sec"><h3 class="av-sec-t"><span aria-hidden="true">🎨</span> 머리색 <em>6색 모두 무료</em></h3><div class="swatches">' + avSwatchesHtml() + '</div></div>';
     } else {
       var meta = {
-        outfit: { ico: '👕', label: '옷', note: '무료 1종 · 코인 6종' },
-        hat: { ico: '👑', label: '모자·머리장식', note: '없음 무료 · 코인 4종' },
+        outfit: { ico: '👕', label: '옷', note: '무료 1종 · 코인 7종' },
+        hat: { ico: '👑', label: '모자·머리장식', note: '없음 무료 · 코인 5종' },
         acc: { ico: '🪄', label: '안경·소품', note: '없음 무료 · 코인 3종' }
       }[avatarCat];
       html += '<div class="av-sec"><h3 class="av-sec-t"><span aria-hidden="true">' + meta.ico + '</span> ' + meta.label + ' <em>' + meta.note + '</em></h3><div class="item-grid">';
