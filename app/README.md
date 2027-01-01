@@ -233,7 +233,7 @@ guwolseo-app/
 | 증상 | 해결 |
 |---|---|
 | 상단에 아직 `데모` 라고 떠요 | `js/config.js` 의 두 값이 비어 있거나 오타입니다. 저장 후 `sw.js` 의 `CACHE` 이름을 `v3` 로 올려 새로 올리세요. |
-| 로그인 후 "원장님(admins)으로 등록되어 있지 않아요" | 3단계의 `insert into public.admins ...` 를 이메일 정확히 맞춰 실행하세요. Authentication 에서 이메일 인증(Auto Confirm)도 확인. |
+| 로그인 후 "선생님(admins)으로 등록되어 있지 않아요" | 3단계의 `insert into public.admins ...` 를 이메일 정확히 맞춰 실행하세요. Authentication 에서 이메일 인증(Auto Confirm)도 확인. (v5부터는 원장님·선생님 모두 같은 로그인 화면을 씁니다) |
 | 선생님을 추가하고 싶어요 | 원장님으로 로그인 → `👑 선생님 관리` 에서 이메일·표시 이름을 입력해 **SQL 복사** → Supabase Authentication 에서 먼저 계정을 만들고, 그 SQL 을 SQL Editor 에서 한 번 실행하세요. (`supabase/migration_v5.sql` 이 먼저 실행되어 있어야 합니다.) |
 | 로그인했는데 역할이 예전처럼 원장님으로만 보여요 | `supabase/migration_v5.sql` 을 아직 실행하지 않았을 때예요. 실행하면 `admins.role` 에 따라 원장님/선생님이 나뉩니다. |
 | 학부모가 "일치하지 않아요" | 이름은 학생 관리에 적힌 이름과 **똑같이**(띄어쓰기 무관, 대소문자 무관), 코드는 6자리 영문·숫자. 재발급했다면 새 코드를 알려 주세요. |
