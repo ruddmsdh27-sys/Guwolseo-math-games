@@ -942,6 +942,7 @@ body.modal-open{ overflow:hidden; }
   /* =========================================================
      2-C. 동화풍 일러스트 레이어 엔진 (v14)
      · 에셋: avatar/<layer>_<gender>.webp (384×512 · 투명 배경 · 원본 864×1152 좌표계 그대로)
+     · v20: 모자(hat_snow · hat_cap)를 쓰면 hair 레이어가 avatar/<hair>_tuck_<snow|cap>.webp 로 바뀐다
      · 쌓는 순서: base → outfit → hair → hat → acc
      · 피부 톤(4)은 캔버스 픽셀 톤 보정, 머리색(6)은 헤어 레이어 색상 매핑(런타임 캔버스)
      ========================================================= */
@@ -962,6 +963,23 @@ body.modal-open{ overflow:hidden; }
     purple: [[76, 40, 122], [142, 88, 208], [190, 142, 242], [234, 216, 255]]
   };
   var AV_PAL_STOPS = [0.0, 0.45, 0.80, 1.0];
+
+  /* v20: 머리를 덮는 모자(겨울 방울 털모자 · 블루 볼캡)를 쓰면, 정수리·측두부 머리카락을 모자 안에 포근하게 넣은
+     전용 헤어 레이어(<헤어레이어>_tuck_snow.webp · _tuck_cap.webp)로 바꿔 그린다.
+     · 헤어 레이어 10장(기본 남·여 + 헤어 4종 × 남·여) 모두 tuck 판본 2장씩 있음 → 20장
+     · 앞머리·볼 주변 머리·귀 아래로 내려오는 머리카락 끝은 그대로 남고, 모자 밖 양옆으로 삐져나오던 윗머리 볼륨만
+       모자 실루엣 안으로 가로 압축 + 가장자리 클립해서 '모자를 머리에 푹 쓴' 모습이 된다.
+     · 핑크 리본·머리끈 등 머리장식 색은 원본 그대로 두고, 머리색(6색) 픽셀 보정도 tuck 레이어에 똑같이 적용된다. */
+  var AV_HAIR_TUCK = { hat_snow: 'snow', hat_cap: 'cap' };
+  var AV_HAIR_TUCKABLE = {
+    hair_girl_basic: 1, hair_boy_basic: 1, hair_sport_girl: 1, hair_sport_boy: 1, hair_pony_girl: 1, hair_pony_boy: 1,
+    hair_twintail_girl: 1, hair_twintail_boy: 1, hair_wave_girl: 1, hair_wave_boy: 1
+  };
+  function avHairTuckName(layerName, hatId) {
+    var tk = AV_HAIR_TUCK[hatId];
+    if (!tk || !layerName || !AV_HAIR_TUCKABLE[layerName]) return layerName;
+    return layerName + '_tuck_' + tk;
+  }
 
   /* 방 안 산책 · 말풍선 상태 */
   var AV_WALK_MIN = 62, AV_WALK_MAX = 296, AV_FEET_Y = 438, AV_SCALE = 1.62, AV_FEET_LOCAL = 95.18;
@@ -991,7 +1009,8 @@ body.modal-open{ overflow:hidden; }
     }
     var ol = avLayerName(c.outfit, c.gender);
     if (ol) list.push({ name: ol, kind: 'outfit' });
-    if (hl) list.push({ name: hl, kind: 'hair' });
+    var htk = avHairTuckName(hl, c.hat);   /* v20: 털모자·볼캡 착용 시 모자 안에 넣은 헤어 레이어 */
+    if (htk) list.push({ name: htk, kind: 'hair' });
     var htl = avLayerName(c.hat, c.gender);
     if (htl) list.push({ name: htl, kind: 'hat' });
     var acl = avLayerName(c.acc, c.gender);
